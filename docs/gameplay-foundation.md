@@ -6,7 +6,7 @@ Implemented locally and wired to explicit SpacetimeDB live mode, 2026-11-01. Thi
 
 The entry remains a quiet, inspectable city. **City projects** opens public progress without enabling editing. **Join city** introduces a local citizen and opens **Contribute → Needs**. Needs uses actual service states, stored metal and the next deterministic production step. It links a shortage to the corresponding structure and centers the camera on it. The workshop remains available independently.
 
-The loop is: inspect a need → choose a building or machinery change → forecast → commit → observe output → fund a project → unlock a capability → review attributed history. The guide has Needs, Projects and History views. Closing it returns the canvas to an unobstructed view. The bottom of the canvas stays empty.
+The loop is: inspect a need → choose a building or machinery change → forecast → commit → observe output → fund a project → unlock a capability → review attributed history. The guide has Needs, Projects and History views. Closing it returns the canvas to an unobstructed view. The lower right carries a small Kenney credit.
 
 Placement keeps the existing workshop, ghost and click-to-place interaction, with a numeric placement forecast. Escape/right-click cancel. Machinery, operating changes, dispatch and project contributions have a confirmation dialog. It names the affected structure or source warehouses, reports actual next-cycle metal and lists structures losing or regaining service. Production forecasts include available warehouse headroom; installed output capacity is not promised delivery.
 
@@ -14,7 +14,7 @@ Projects accept exact positive integer contributions from powered warehouses. Fr
 
 These projects unlock working controls. They do not place new landmark geometry, implement rail transport or increase industrial capacity. Ordinary single-warehouse dispatch remains available before either unlock.
 
-Construction and machinery remain free; feedstock remains unlimited. The experimental daily action allowance stays isolated in `/playtest.html`. No action allowance, currency shop, population economy, offline production or maintenance penalty was silently added to the founding city.
+Construction and machinery remain free; feedstock remains unlimited. The daily action experiment is archived. No action allowance, currency shop, population economy, offline production or maintenance penalty was silently added to the founding city.
 
 ## Owning definitions
 
@@ -38,7 +38,7 @@ Footprint and construction metadata describe the current single-tile, free-const
 
 ## Adding content
 
-For another building using an existing process, add a stable ID to `buildingKindSchema`, supply its full `BUILDINGS` definition, declare compatible module targets, and add an assembly recipe using the existing mounting/support contract. The workshop derives its purpose list and description. Role-based service rules and stats can serve it. Add behavior tests and same-camera visual checks. Do not introduce an unvalidated fallback mesh or a UI-only building with no simulation behavior.
+For another building using an existing process, add a stable ID to `buildingKindSchema`, supply its full `BUILDINGS` definition, declare compatible module targets, and map it to a model in the [Kenney collection](kenney.md). The workshop derives its purpose list and description. Role-based service rules and stats can serve it. Add behavior tests and same-camera visual checks. Do not introduce an unvalidated fallback mesh or a UI-only building with no simulation behavior.
 
 For a module, add its stable ID to `moduleSchema`, define its target and numerical effects in `MODULES`, and implement supported machinery artwork and clearance checks. Additive capacities/demand/output, heat bonuses and emissions multipliers are reusable. A genuinely new effect still needs an explicit domain handler.
 
@@ -66,4 +66,4 @@ The defining multiplayer acceptance remains: one authenticated person improves i
 
 The requested UI/UX Pro Max skill was inspected at `https://github.com/nextlevelbuilder/ui-ux-pro-max-skill`. Its broad design-system search returned a marketing layout and palette that did not fit this project. Focused style, shadcn and focus searches supplied applicable guidance. Existing palette, square surfaces, Canvas and shadcn components remain authoritative. No external fonts, new icon system or second theme was installed.
 
-Verify `npm run check`, `npm run build` and `npm run test:e2e`. Tests cover preview/commit equivalence, partial and pooled funding, conservation, prerequisites, unavailable sources, stale requests, bounded history, old/corrupt saves, desktop progression, mobile guidance and existing city/playtest journeys. Inspect desktop and narrow-screen rendering in addition to passing tests.
+Verify `npm run check`, `npm run build` and `npm run test:e2e`. Tests cover preview/commit equivalence, partial and pooled funding, conservation, prerequisites, unavailable sources, stale requests, bounded history, old/corrupt saves, desktop progression, mobile guidance and city interactions. Inspect desktop and narrow-screen rendering in addition to passing tests.

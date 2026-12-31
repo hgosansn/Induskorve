@@ -49,24 +49,41 @@ if (
       'src/infrastructure/spacetimedb/module-bindings',
       '-y',
     ]);
-  else if (action === 'publish') {
-    const database = process.env.SPACETIMEDB_DATABASE;
-    const server = process.env.SPACETIMEDB_URI;
-    if (!database || !server || !process.env.SPACETIMEAUTH_CLIENT_ID)
+  else if (action === 'publish' || action === 'publish-live') {
+    const live = action === 'publish-live';
+    const database = live
+      ? process.env.VITE_SPACETIMEDB_DATABASE
+      : process.env.SPACETIMEDB_DATABASE;
+    const server = live
+      ? process.env.VITE_SPACETIMEDB_URI
+      : process.env.SPACETIMEDB_URI;
+    const auth =
+      (live ? process.env.VITE_CITY_AUTH : process.env.INDUSKORVE_AUTH_MODE) ||
+      'oidc';
+    if (
+      !database ||
+      !server ||
+      !['oidc', 'name'].includes(auth) ||
+      (auth === 'oidc' && !process.env.SPACETIMEAUTH_CLIENT_ID)
+    )
       throw new Error(
-        'Set SPACETIMEDB_DATABASE, SPACETIMEDB_URI and SPACETIMEAUTH_CLIENT_ID before publishing.',
+        'Set the database, server and an explicit name mode or SpacetimeAuth client ID.',
       );
     if (process.env.INDUSKORVE_DEV_AUTH || process.env.INDUSKORVE_TEST_TICK_MS)
       throw new Error(
         'Remove local-test overrides before publishing a live database.',
       );
-    cli([
-      'publish',
-      database,
-      '--module-path',
-      'spacetimedb',
-      '--server',
-      server,
-    ]);
+    cli(
+      [
+        'publish',
+        database,
+        '--delete-data=never',
+        '--module-path',
+        'spacetimedb',
+        '--server',
+        server,
+      ],
+      { env: { ...process.env, INDUSKORVE_AUTH_MODE: auth } },
+    );
   } else throw new Error('Use build, generate or publish.');
 }

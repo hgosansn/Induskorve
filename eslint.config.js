@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'docs/.astro/**',
       'spacetimedb/dist/**',
       'node_modules/**',
       'playwright-report/**',

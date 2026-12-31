@@ -1,27 +1,25 @@
 # SpacetimeDB live integration
 
-Implemented, 2026-11-01, against the official SpacetimeDB 2.13.0 SDK and CLI. The module builds and publishes to an isolated real server; real SDK clients and two browser sessions synchronize successfully. Hosted deployment and the external SpacetimeAuth sign-in round trip await the project configuration. Default mode remains local until explicitly configured.
+The GitHub Pages build uses the public settings in [`.env.live`](../.env.live) for [induskorve-v493s](https://spacetimedb.com/@hgosansn/induskorve-v493s) on Maincloud. The database identity is `c2000b86863fad9a276739452486c3b7d4500689cd17e2edf7f27b8f8c87a77e`. Local development and the ordinary test build keep their separate browser saves.
 
-## Connect your project
+## Join and observe
 
-Copy `.env.example` to `.env.local`. Set these public build variables:
+Every open game connection contributes one active session, including spectators. Two tabs with one citizen count twice. The server updates a single public total from the private session table on connect and disconnect. The client subscribes to this row separately from world changes and hides the count during disconnection. After an abrupt network loss, the count can lag until the server detects the disconnect.
 
-```dotenv
-VITE_CITY_MODE=live
-VITE_SPACETIMEDB_URI=https://maincloud.spacetimedb.com
-VITE_SPACETIMEDB_DATABASE=your-database
-VITE_SPACETIMEAUTH_CLIENT_ID=your-public-client-id
-# Optional; defaults to the current origin + Vite base URL:
-# VITE_SPACETIMEAUTH_REDIRECT_URI=https://your-host/Induskorve/
-```
+Choose **Join city** and enter a public name. The browser keeps the anonymous SpacetimeDB credential in local storage scoped to the endpoint and database. A returning visitor can change their name. Only the server-issued identity grants access to the citizen and creator controls. Names can coincide. Clearing site data or changing browsers loses access. There is no guest account recovery. Treat the browser profile as shared access on a shared device.
 
-Register the exact callback and post-logout URL in your SpacetimeAuth application, including path and trailing slash. The browser uses the official OIDC authority, authorization code + PKCE, session-scoped storage, and ID tokens for database connections. No frontend client secret is used. Token renewal supplies fresh credentials to SDK reconnects. Spectators may read without signing in; Join city redirects to SpacetimeAuth before registering a citizen under the authenticated database Identity. Display names grant no authority.
+## Deploy the shared city
 
-Publish the server with `SPACETIMEDB_URI`, `SPACETIMEDB_DATABASE` and `SPACETIMEAUTH_CLIENT_ID` set in the shell, then run `npm run db:publish`. The server client ID must equal the frontend public client ID. SpacetimeDB CLI login handles publishing credentials outside application code. Vite does not load server shell variables automatically. Do not send secret keys in chat or put them in VITE variables. The publish wrapper refuses local-test overrides and never requests data deletion.
+Use Node 24, `npm ci` and the SpacetimeDB 2.13.0 CLI. Sign in as a database publisher with `spacetime login`. Keep that credential out of source, chat and Vite settings.
 
-The module checks **both** the trusted SpacetimeAuth issuer and the expected audience on every mutating client reducer. An unset server client ID denies mutations. A generic SpacetimeDB anonymous token cannot edit the production-configured city.
+1. Run `npm run test:live` to test an isolated starter-module upgrade, the SDK and two real browser contexts.
+2. Run `npm run db:publish:live` from the repository root. This selects the database and name mode from `.env.live`, passes `INDUSKORVE_AUTH_MODE=name` to the server and forbids data deletion. Check the target when the CLI prompts. The first connection initializes an empty upgraded starter database. Existing worlds are preserved.
+3. Run `npm run build:live` and `npm run preview` to check the shared client. This connects to the real database. Open two browser profiles and check that both counts update when one closes.
+4. The Pages workflow builds with the repository docs path and verifies the hosted schema before uploading. If the check reports a missing city module, publish the module before retrying Pages.
 
-The Pages workflow needs these public VITE values in its build environment to publish live mode. Configuration is compiled into the static app; changing it requires a rebuild. It currently defaults to local mode when no mode is supplied. An incomplete explicit live configuration fails visibly rather than silently opening a writable local city.
+## Optional account sign-in
+
+For an OIDC deployment set `VITE_CITY_AUTH=oidc`, `VITE_SPACETIMEAUTH_CLIENT_ID` and the corresponding server `SPACETIMEAUTH_CLIENT_ID`. Register the exact Pages callback URL, including its trailing slash. The server checks the issuer and audience by default. Name mode requires an explicit server setting. Switching modes does not transfer guest ownership to an account.
 
 ## SDK and module tools
 
@@ -35,7 +33,7 @@ npm run test:live
 
 Generated TypeScript bindings under `src/infrastructure/spacetimedb/module-bindings/` are actual CLI output and ship with the client. Regenerate after changing exported module schema/reducers. They are excluded from authored formatting/linting, but frontend typechecking checks their use.
 
-`test:live` creates fresh loopback-only, in-memory databases and temporary signing keys under ignored `.local-tools/live-tests/`. It checks two-client conflicts, receipt replay/privacy, foreign permissions, exact funding, technology grants, conservation, reconnect/multi-tab presence, production-auth rejection and the real live store. It then opens two browser sessions against the actual SDK-backed UI, checks shared citizens and preserved local saves, and captures a screenshot in that run directory. Local test authentication and accelerated ticks are explicit server overrides, never frontend settings. Test artifacts are not deployment credentials.
+`test:live` creates fresh loopback-only, in-memory databases and temporary signing keys under ignored `.local-tools/live-tests/`. It checks two-client conflicts, receipt replay/privacy, foreign permissions, exact funding, technology grants, conservation, reconnect/multi-tab presence, production-auth rejection and the real live store. It then opens two browser sessions against the actual SDK-backed UI, checks shared citizens and preserved local saves, and captures a screenshot in that run directory. The guest test uses the same name mode as Pages. Only isolated tests enable accelerated ticks. Test artifacts are not deployment credentials.
 
 ## Shared source and persistence
 
@@ -62,6 +60,7 @@ The renderer uses reversible session-only numeric handles for actual bigint IDs;
 | worldEvent                  | Public     | Accepted action, actor/name snapshot, structure/project/resource/amount, summary and revision     |
 | billboardAsset              | Public     | Approved media metadata; no unreviewed upload bytes                                               |
 | network / networkMembership | Public     | Rebuildable topology projections, not independent resource balances                               |
+| activeSessions              | Public     | One total of active database connections                                                          |
 | presence                    | Public     | Temporary location/online status; expired through session/lifecycle logic                         |
 | playerState                 | Private    | Own last-seen event marker                                                                        |
 | commandCursor               | Private    | Last settled sequence per Identity; never reset during receipt pruning                            |
@@ -88,7 +87,7 @@ The live UI routes profiles, placement, machinery, explicit operating state, sin
 
 The first live client uses a complete bounded-city subscription (maximum 2,500 structures), global summary/projects/technology and owner-filtered receipt/cursor/player-state views. Topology is derived from subscribed authoritative building/module/stock rows using the shared allocator. Network projection tables are reserved and not populated. Chunk keys exist; spatial subscription/eviction is not implemented or claimed.
 
-External SpacetimeAuth success/callback/logout and cloud publishing still require your actual public application configuration and CLI account. Backup/restore, schema migration drills, moderation, durable action rate limits, retention/pruning and production load acceptance remain work before a public release. No cloud database or hosted site was modified during local verification.
+External SpacetimeAuth success, callback and logout require a configured account provider. Backup/restore, schema migration drills, moderation, durable action rate limits, retention/pruning and production load acceptance remain work before a public release.
 
 ## Official references
 

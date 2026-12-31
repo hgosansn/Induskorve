@@ -2,6 +2,16 @@
 
 Updated: 2026-11-01. This file captures the product direction and decisions from the founding conversation. Read it before changing the experience. Distinguish implemented prototype behavior from proposed future simulation rules.
 
+## Current art and interface
+
+The user replaced the earlier art direction and testing UIs with a colorful flat interface and the four supplied Kenney CC0 packs. This supersedes historical art, assembly, PCG, mesh pilot, experimental UI, square-control and empty-bottom notes below. Use local files only for the packs. Read [Kenney city art](docs/kenney.md) for asset locations, offline baking, model selection, attribution and the pre-change archive. Keep the bottom-right Kenney link. The existing city, workshop and read-only Building collection use one renderer. The old lab pages, WFC and daily playtest live only in the archive. Keep existing save compatibility, simulation, access and network rules. Check desktop, narrow layouts and close zoom after visual changes.
+
+## Engineering notes and systems design
+
+When discussing improvements, identify the player-visible problem, the work being repeated and the constraint that matters. Compare design patterns by their effect on runtime costs and maintainability. Explain how to test the change and what it costs.
+
+Keep one Docs link in the game. The Astro Starlight site illustrates implemented optimisations, one concept per article. Keep examples small, reuse game logic where practical and distinguish measured results from estimates. Update affected examples when the underlying rules change. Keep proposals and internal notes outside the public collection. See README for the publishing workflow.
+
 ## Current engineering foundation (2026-10-28)
 
 This section supersedes historical implementation/layout/run instructions below. Product and art decisions remain applicable.
@@ -11,7 +21,7 @@ This section supersedes historical implementation/layout/run instructions below.
 - `docs/index.html` was replaced by the built app. Use Node 24, `npm ci`, `npm run dev`; builds go to `dist/`.
 - Preserve saves: `onecity-v2` migrates to namespaced version 3 without deletion. Invalid saved data must not be overwritten by a fresh city.
 - Verification: `npm run check`, `npm run build`, `npm run test:e2e`. Pages deploys dist on main. Pages activation and effective protections remain external settings to verify separately.
-- Live integration (2026-11-01): actual SpacetimeDB 2.13.0 schema/reducers/private schedule, generated SDK bindings, live gateway/store/read model and SpacetimeAuth code+PKCE wiring are implemented. Two SDK clients and browser sessions pass against a real isolated server. Hosted deployment and external sign-in acceptance await public project configuration. Default mode stays local; explicit live mode never reads/writes local city saves or falls back to local editing. See `docs/spacetimedb.md` and `npm run test:live`.
+- Live integration (2026-11-01): actual SpacetimeDB 2.13.0 schema/reducers/private schedule, generated SDK bindings, live gateway/store/read model and SpacetimeAuth code+PKCE wiring are implemented. Two SDK clients and browser sessions pass against a real isolated server. Pages uses `npm run build:live` and `.env.live` with name-only guests. Count connected sessions including spectators, and use server identity for permissions. Default development stays local; explicit live mode never reads/writes local city saves or falls back to local editing. See `docs/spacetimedb.md` and `npm run test:live`.
 - Persistence foundation (2026-11-01): `shared/city` owns common catalogs/IDs, action lifetimes, strict bigint live commands and canonical keys. `spacetimedb/src/authority.ts` supplies tested pure admission/permission/transfer planners; `reducer-foundation.ts` typechecks SDK receipt adapters. Schema includes project/contribution/unlock records, private receipts/cursors and last-seen markers. Actual endpoints, schedule, generated bindings and live connection now exist; see the live integration note above. Read `docs/persistent-actions.md` before changing shared permissions, retries or persistent state. Do not confuse the local pilot's permissive editing with the creator-protected live contract.
 - Generic controls come from shadcn/ui. Do not create a parallel design system.
 - Adverts, connections and orchestration remain in isolated JS behind `artwork.d.ts`; pedestrian routing/artwork, street scenery, geometry, buildings and terrain use TypeScript. Do not claim full artwork type coverage or production readiness.

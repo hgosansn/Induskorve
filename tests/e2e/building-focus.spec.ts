@@ -1,3 +1,4 @@
+import { homeZoom } from '../../src/rendering/canvas/geometry';
 import { expect, test } from '@playwright/test';
 test('ground squares select obscured buildings and focus reveals the rear building', async ({
   page,
@@ -25,7 +26,7 @@ test('ground squares select obscured buildings and focus reveals the rear buildi
   await page.waitForLoadState('networkidle');
   const canvas = page.locator('main > canvas'),
     box = (await canvas.boundingBox())!;
-  const zoom = Math.min(box.width / 1100, box.height / 750) * 1.1;
+  const zoom = homeZoom(box.width, box.height);
   const rear = { x: box.width * 0.53, y: box.height * 0.53 + 40.5 * zoom };
   await page.mouse.move(rear.x, rear.y);
   await expect(canvas).toHaveAttribute('aria-description', 'Neighborhood shop');

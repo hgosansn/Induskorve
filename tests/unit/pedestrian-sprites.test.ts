@@ -33,13 +33,12 @@ it('shares a decoded atlas and keeps held/idle feet and frame stable', async () 
       ty: 0,
       phase: 0,
       moving: true,
-      color: '',
       wait: 0,
     } as Walker;
     const a = {
-      kind: 'backpack',
+      kind: 'character-worker',
       height: 8,
-      cadence: 5,
+      cadence: 8,
       seed: 1,
     } as PedestrianAppearance;
     expect(paintDetailedPedestrian(ctx, w, a, 1, 1)).toBe(false);
@@ -54,16 +53,14 @@ it('shares a decoded atlas and keeps held/idle feet and frame stable', async () 
     paintDetailedPedestrian(ctx, w, a, 0.55, -1);
     expect(draws[2]![2]).toBeGreaterThan(0);
     expect(draws[2]!.slice(5)).toEqual(draws[0]!.slice(5));
-    const frames = new Set<string>();
-    for (let i = 0; i < 6; i++) {
-      paintDetailedPedestrian(ctx, w, a, i / 6, 1);
+    const frames = new Set<unknown>();
+    for (let i = 0; i < 8; i++) {
+      paintDetailedPedestrian(ctx, w, a, i / 8, 1);
       const frame = draws.at(-1)!;
-      frames.add(
-        `${frame[0] === draws[0]![0] ? 'stride' : 'passing'}:${frame[2]}`,
-      );
+      frames.add(frame[2]);
     }
-    expect(frames.size).toBe(5);
-    expect(loads).toBe(2);
+    expect(frames.size).toBe(8);
+    expect(loads).toBe(1);
   } finally {
     vi.unstubAllGlobals();
   }

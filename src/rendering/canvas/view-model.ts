@@ -14,8 +14,6 @@ import {
 import { revealedTerrain } from '../../domain/city/terrain';
 import { tileKey } from '../../domain/city/model';
 import { buildingStats } from '../../domain/city/catalog';
-import type { BuildingStudy } from './building-layout';
-import type { BuildingPartOverrides } from './buildings';
 import { isRoadCorridor } from '../../domain/city/plots';
 import {
   buildStreets,
@@ -42,7 +40,6 @@ export interface Walker extends Position {
   tx: number;
   ty: number;
   phase: number;
-  color: string;
   person?: Citizen;
   ambient?: boolean;
 }
@@ -65,8 +62,7 @@ export interface RenderWorld {
   links: RenderLink[];
 }
 export interface RenderFrame extends RenderWorld {
-  partOverrides?: BuildingPartOverrides;
-  study?: BuildingStudy;
+  previewOnly?: boolean;
   preview?: {
     building: RenderBuilding;
     service: RenderNetwork;

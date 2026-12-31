@@ -13,6 +13,7 @@ import type {
 } from '../../application/live-city';
 
 const QUERIES = [
+  'active_sessions',
   'world',
   'building',
   'building_appearance',
@@ -36,6 +37,8 @@ export interface GatewayOptions {
   token?: string;
   tokenProvider?: () => Promise<string | undefined>;
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  onToken?(token: string): void;
+  onSessions?(total: number): void;
   onStatus(status: ConnectionStatus): void;
   onSnapshot(rows: LiveRows, identity: string): void;
 }
@@ -55,6 +58,12 @@ export class SpacetimeGateway implements LiveCityGateway {
     this.options.onStatus(status);
   }
   constructor(private readonly options: GatewayOptions) {}
+  // Spectators joining and leaving need only a header update, never a world projection.
+  private publishSessions = () => {
+    if (!this.connection || !this.snapshotReady || this.closed) return;
+    const row = this.connection.db.activeSessions.id.find(0);
+    if (row) this.options.onSessions?.(Number(row.total));
+  };
   private publish = () => {
     if (this.queued || !this.snapshotReady || this.closed) return;
     this.queued = true;
@@ -120,12 +129,15 @@ export class SpacetimeGateway implements LiveCityGateway {
           return value;
         });
       const connection = builder
-        .onConnect((conn, identity) => {
+        .onConnect((conn, identity, issuedToken) => {
           if (this.closed || generation !== this.generation) {
             conn.disconnect();
             return;
           }
           this.connection = conn;
+          this.options.onToken?.(issuedToken);
+          conn.db.activeSessions.onInsert(this.publishSessions);
+          conn.db.activeSessions.onUpdate(this.publishSessions);
           this.journalKey = `induskorve:live-command:${this.options.uri}:${this.options.database}:${identity.toHexString()}`;
           for (const table of [
             conn.db.world,
@@ -155,6 +167,7 @@ export class SpacetimeGateway implements LiveCityGateway {
               if (this.closed || generation !== this.generation) return;
               this.snapshotReady = true;
               this.statusChanged('ready');
+              this.publishSessions();
               this.publish();
               if (!completed) {
                 completed = true;

@@ -1,5 +1,5 @@
 import { defaultDraft } from '../../src/domain/city/model';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { buildStreets, walkingRoute } from '../../src/domain/city/streets';
 import {
   tileKey,
@@ -12,15 +12,7 @@ import {
   advanceWalkers,
   syncWalkers,
 } from '../../src/rendering/canvas/pedestrians';
-import { composeBuilding } from '../../src/rendering/assembly/compose';
-vi.mock('../../src/rendering/palette', () => ({
-  readPalette: () => ({
-    concrete: 'coat',
-    power: 'coat',
-    materials: 'coat',
-    production: 'coat',
-  }),
-}));
+import { buildingLayout } from '../../src/rendering/canvas/building-layout';
 function terrain(size = 5) {
   const result = new Map<string, Position>();
   for (let y = -size; y <= size; y++)
@@ -90,12 +82,12 @@ describe('streets and pedestrians', () => {
       );
     }
   });
-  it('keeps plot paths clear of every family and installed ground machinery', () => {
+  it('keeps plot paths clear of industrial building footprints', () => {
     for (const type of ['power', 'factory', 'warehouse'] as const)
       for (const shape of ['block', 'stepped', 'tower'] as const) {
         const b = { ...plot(1, 1), type };
         const layout = buildStreets(new Map([['1,1', b]]), terrain());
-        const assembly = composeBuilding({
+        const layoutInfo = buildingLayout({
           ...b,
           h: 85,
           design: { ...defaultDraft.design, shape },
@@ -112,19 +104,13 @@ describe('streets and pedestrians', () => {
           const a = layout.nodes.get(e.a)!,
             c = layout.nodes.get(e.b)!;
           for (let t = 0; t <= 1; t += 0.05) {
-            const x = (a.x + (c.x - a.x) * t - 1) * 12,
-              y = (a.y + (c.y - a.y) * t - 1) * 12;
-            for (const s of assembly.parts
-              .flatMap((p) => p.solids)
-              .filter((s) => s.z < 2.5)) {
-              expect(
-                x > s.x + 1e-6 &&
-                  x < s.x + s.w - 1e-6 &&
-                  y > s.y + 1e-6 &&
-                  y < s.y + s.d - 1e-6,
-                `${type} route ${e.a} -> ${e.b}`,
-              ).toBe(false);
-            }
+            const x = a.x + (c.x - a.x) * t - 1,
+              y = a.y + (c.y - a.y) * t - 1;
+            expect(
+              Math.abs(x - layoutInfo.x) < layoutInfo.width / 2 &&
+                Math.abs(y - layoutInfo.y) < layoutInfo.depth / 2,
+              `${type} route ${e.a} -> ${e.b}`,
+            ).toBe(false);
           }
         }
       }

@@ -20,6 +20,8 @@ export function JoinCityDialog({
   onOpenChange(open: boolean): void;
 }) {
   const mode = store((s) => s.mode),
+    guestTemporary = store((s) => s.guestTemporary),
+    nameOnly = store((s) => s.nameOnly),
     pending = store((s) => s.pending);
   const [name, setName] = useState(() => {
     if (store.getState().mode === 'live')
@@ -33,7 +35,12 @@ export function JoinCityDialog({
   return (
     <DialogContent className="sm:max-w-sm">
       <DialogHeader>
-        <DialogTitle>Leave your mark.</DialogTitle>
+        <div className="welcome-crew" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <DialogTitle>Join the city</DialogTitle>
         <DialogDescription>
           Choose a name. Your pedestrian joins the streets, and you can start
           building.
@@ -87,9 +94,13 @@ export function JoinCityDialog({
         </DialogFooter>
       </form>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {mode === 'live'
-          ? 'Your citizen belongs to your signed-in account. Contributions are saved to the shared city.'
-          : 'Local prototype · identity and city saved in this browser. Names are not authenticated. This is not a multiplayer session.'}
+        {guestTemporary
+          ? 'Your name is public. This browser could not save your identity. You will lose access to this citizen when you reload or leave.'
+          : nameOnly
+            ? 'Your name is public. This browser remembers your citizen. Clearing site data removes your access to it.'
+            : mode === 'live'
+              ? 'Your citizen belongs to your signed-in account. Contributions are saved to the shared city.'
+              : 'This local city and your name are saved in this browser.'}
       </p>
     </DialogContent>
   );

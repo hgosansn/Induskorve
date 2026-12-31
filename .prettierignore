@@ -13,3 +13,6 @@ asset-studies/streets-01/
 asset-studies/civic-01/
 asset-studies/ground-01/
 asset-studies/pedestrians-02/
+
+docs/.astro/
+.local-tools/

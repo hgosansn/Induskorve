@@ -1,0 +1,11 @@
+---
+const { x = 0, y = 0, size = 1 } = Astro.props;
+---
+
+<g transform={`translate(${x} ${y}) scale(${size})`}>
+  <ellipse cx="5" ry="5" rx="13" fill="#204672" opacity=".17" />
+  <path d="M-2 0v-17h4V0z" fill="#986244" />
+  <path d="M-11-21-6-30 0-35 9-27 11-15 6-9 0-6-9-11Z" fill="#60ca65" />
+  <path d="M-2-20 9-27 11-15 6-9 0-6Z" fill="#249860" />
+  <path d="M-11-21-6-30 0-35 9-27-2-20Z" fill="#b0e569" />
+</g>

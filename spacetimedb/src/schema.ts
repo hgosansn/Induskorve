@@ -214,6 +214,11 @@ export const tables = {
       createdAt: t.timestamp(),
     },
   ),
+  // Expose one count. The connection-to-identity mapping stays private.
+  activeSessions: table(
+    { public: true },
+    { id: t.u32().primaryKey(), total: t.u64() },
+  ),
   session: table(
     { public: false },
     {
@@ -233,6 +238,7 @@ export const tables = {
 const spacetimedb = schema(tables, {
   env: {
     SPACETIMEAUTH_CLIENT_ID: t.string().optional(),
+    INDUSKORVE_AUTH_MODE: t.string().optional(),
     INDUSKORVE_DEV_AUTH: t.string().optional(),
     INDUSKORVE_TEST_TICK_MS: t.string().optional(),
   },

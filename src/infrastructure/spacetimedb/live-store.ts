@@ -25,6 +25,7 @@ export interface LiveStoreOptions {
   token?: string;
   tokenProvider?: () => Promise<string | undefined>;
   signedIn: boolean;
+  guestStorage?: Pick<Storage, 'getItem' | 'setItem'>;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
@@ -43,12 +44,33 @@ export function createLiveCityStore(options: LiveStoreOptions) {
       throw Error('Live snapshots must never write a local city save.');
     },
   });
+  const { guestStorage } = options;
+  const nameOnly = !!guestStorage;
+  let guestToken: string | undefined;
+  const guestKey = `induskorve:guest:${options.uri}:${options.database}`;
   const gateway = new SpacetimeGateway({
     ...options,
+    ...(guestStorage && {
+      tokenProvider: async () =>
+        guestToken ?? guestStorage.getItem(guestKey) ?? undefined,
+      onToken(token: string) {
+        guestToken = token;
+        // A storage quota error must not interrupt the subscription handshake.
+        try {
+          guestStorage.setItem(guestKey, token);
+        } catch {
+          store.setState({ guestTemporary: true });
+        }
+      },
+    }),
+    onSessions(activeSessions) {
+      if (!disposed) store.setState({ activeSessions });
+    },
     onStatus(status) {
       if (disposed) return;
       store.setState({
         connectionStatus: status,
+        ...(status !== 'ready' && { activeSessions: undefined }),
         warning:
           status === 'ready'
             ? null
@@ -90,8 +112,8 @@ export function createLiveCityStore(options: LiveStoreOptions) {
   };
   const joined = () => {
     ready();
-    if (!store.getState().citizenId || !options.signedIn)
-      throw Error('Sign in and join the city before contributing.');
+    if (!store.getState().citizenId || (!options.signedIn && !nameOnly))
+      throw Error('Join the city before contributing.');
   };
   const send = async (intent: Intent) => {
     ready();
@@ -197,6 +219,7 @@ export function createLiveCityStore(options: LiveStoreOptions) {
   const setGuideView = store.getState().setGuideView;
   store.setState({
     mode: 'live',
+    nameOnly,
     connectionStatus: 'disconnected',
     signedIn: options.signedIn,
     setGuideView(view) {
@@ -230,17 +253,28 @@ export function createLiveCityStore(options: LiveStoreOptions) {
       await gateway.connect();
     },
     async join(name) {
-      if (!options.signedIn) {
+      if (!options.signedIn && !nameOnly) {
         await options.signIn();
         return;
       }
-      ready();
-      await send({
-        kind: 'register-profile',
-        name: name.trim(),
-        avatarSeed: 0,
-      });
-      if (!identity) throw Error('Sign-in identity is unavailable.');
+      const profile = ready().citizens.find(
+        (c) => c.identity.toHexString() === identity,
+      );
+      if (!profile) {
+        await send({
+          kind: 'register-profile',
+          name: name.trim(),
+          avatarSeed: 0,
+        });
+      } else if (profile.name !== name.trim()) {
+        await send({
+          kind: 'set-profile',
+          name: name.trim(),
+          avatarSeed: profile.avatarSeed,
+          expectedProfileRevision: profile.revision,
+        });
+      }
+      if (!identity) throw Error('Your city identity is unavailable.');
       store.setState({
         citizenId: identity,
         guideOpen: true,

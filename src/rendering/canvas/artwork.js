@@ -1,14 +1,15 @@
 import { serviceStatus } from '../../domain/city/networks';
 import { isRoadCorridor } from '../../domain/city/plots';
+import { sheet } from '../assets/kenney';
 import { readPalette } from '../palette';
 import { createBuildingRenderer } from './buildings';
-import { createTerrainRenderer } from './terrain-art';
+import { createTerrainRenderer, createTreeRenderer } from './terrain-art';
 import { createStreetLampRenderer, createStreetPropRenderer } from './streets';
-import { streetScenery } from './street-scenery';
+import { createRenderWindow } from './render-window';
 import { createPedestrianRenderer } from './pedestrians';
 import { iso } from './geometry';
-import { attachment, buildingGroundOffset } from './building-layout';
-import { KIT_SIZE, KIT_Z } from '../assembly/model';
+import { attachment, buildingLayout, roofHeight } from './building-layout';
+
 import { obscuresFocus } from './focus-visibility';
 // Canvas orchestration and procedural adverts. Building assemblies and terrain are typed renderers.
 // Its typed boundary is artwork.d.ts; camera/input/lifecycle live in scene.ts.
@@ -20,7 +21,6 @@ export function createArtwork(ctx) {
     panX,
     panY,
     mode,
-    grid,
     hover,
     selected,
     hoveredBuilding,
@@ -34,28 +34,20 @@ export function createArtwork(ctx) {
     layer,
     draft,
     preview,
-    study,
-    partOverrides;
+    previewOnly;
   const key = (x, y) => `${x},${y}`;
   const P = readPalette();
+  const getWindow = createRenderWindow();
+  let currentView, currentTrees, objects;
   const drawBuilding = createBuildingRenderer(ctx, P);
   const drawTerrain = createTerrainRenderer(ctx, P);
-  const drawStreetLamp = createStreetLampRenderer(ctx, P);
-  const drawStreetProp = createStreetPropRenderer(ctx, P);
+  const drawTree = createTreeRenderer(ctx, P);
+  const drawStreetLamp = createStreetLampRenderer(ctx);
+  const drawStreetProp = createStreetPropRenderer(ctx);
   const drawPedestrian = createPedestrianRenderer(ctx, P);
-  const COLORS = {
-    power: P.power,
-    materials: P.materials,
-    heat: P.production,
-    factory: P.production,
-    warehouse: P.materials,
-    residential: P.concrete,
-    skyscraper: P.materials,
-    shop: P.production,
-  };
   function port(b, kind) {
     const p = attachment(b, kind);
-    return iso(p.x, p.y, p.z - buildingGroundOffset(b, study));
+    return iso(p.x, p.y, p.z);
   }
   function connectionPoint(a, b, q, bend) {
     return [
@@ -63,19 +55,31 @@ export function createArtwork(ctx) {
       a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * bend,
     ];
   }
-  function drawConnections(t) {
-    if (layer === 'off') return;
+  function drawConnections(t, visible = layer) {
+    if (visible === 'off') return;
+    const left = (-W * 0.53 - panX) / zoom - 3;
+    const top = (-H * 0.53 - panY) / zoom - 3;
+    const right = left + W / zoom + 6;
+    const bottom = top + H / zoom + 6;
     for (const l of links) {
       if (
-        layer !== 'all' &&
-        layer !== l.kind &&
-        !(layer === 'power' && l.kind === 'heat')
+        visible !== 'all' &&
+        visible !== l.kind &&
+        !(visible === 'power' && l.kind === 'heat')
+      )
+        continue;
+      if (l.kind === 'materials' && !l.active) continue;
+      const a = port(l.from, l.kind),
+        b = port(l.to, l.kind);
+      if (
+        Math.max(a[0], b[0]) < left ||
+        Math.min(a[0], b[0]) > right ||
+        Math.max(a[1], b[1]) + (l.kind === 'power' ? 31 : 0) < top ||
+        Math.min(a[1], b[1]) - (l.kind === 'materials' ? 65 : 0) > bottom
       )
         continue;
       const related = selected && (l.from === selected || l.to === selected),
         dim = selected && !related,
-        a = port(l.from, l.kind),
-        b = port(l.to, l.kind),
         span = Math.hypot(a[0] - b[0], a[1] - b[1]);
       ctx.save();
       if (l.kind === 'heat') {
@@ -126,17 +130,6 @@ export function createArtwork(ctx) {
       ) * 43758.5453;
     return v - Math.floor(v);
   }
-  function pedestrian(w, t) {
-    drawPedestrian(w, t);
-    if (citizen && w.person?.id === citizen.id) {
-      const p = iso(w.x, w.y);
-      ctx.strokeStyle = P.foreground + '88';
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.ellipse(p[0], p[1], 4, 2, 0, 0, 7);
-      ctx.stroke();
-    }
-  }
   function poly(points, fill, stroke) {
     ctx.beginPath();
     points.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
@@ -159,13 +152,51 @@ export function createArtwork(ctx) {
   }
   const advertCache = new Map(),
     advertImages = new Map();
+  function prepareBuildingArt(view) {
+    // Shared sheets stay decoded. Private images and display canvases are
+    // resident only while a compatible building is in the loading buffer.
+    const ids = new Set(),
+      sources = new Set();
+    const packs = new Set();
+    for (const b of view.buildings) {
+      const layout = buildingLayout(b);
+      packs.add(layout.industrial ? 'industrial' : 'commercial');
+      if (b.design?.balcony) packs.add('commercial');
+      if (
+        !(b.design?.display === 'animated' || b.adImage) ||
+        !layout.displayOpening
+      )
+        continue;
+      ids.add(b.id);
+      if (!b.adImage) continue;
+      sources.add(b.adImage);
+      if (advertImages.has(b.adImage)) continue;
+      const image = new Image();
+      image.onload = () => {
+        for (const cached of advertCache.values()) cached.frame = -1;
+        window.dispatchEvent(new Event('induskorve:asset-ready'));
+      };
+      image.src = b.adImage;
+      advertImages.set(b.adImage, image);
+    }
+    for (const pack of packs) sheet(pack);
+    for (const id of advertCache.keys())
+      if (!ids.has(id)) advertCache.delete(id);
+    for (const [source, image] of advertImages) {
+      if (sources.has(source)) continue;
+      image.onload = null;
+      image.removeAttribute('src');
+      advertImages.delete(source);
+    }
+  }
   function drawAdvert(b, t, x, y, width, z, height, on) {
     const v = (n) => variation(b.design ? { ...b, x: 0, y: 0 } : b, n);
     let entry = advertCache.get(b.id);
     if (!entry) {
       const c = document.createElement('canvas');
       c.width = 96;
-      c.height = 160;
+      // Match the native sign's 1:3 aspect before projecting it onto the wall.
+      c.height = 288;
       entry = { canvas: c, frame: -1 };
       advertCache.set(b.id, entry);
     }
@@ -173,21 +204,19 @@ export function createArtwork(ctx) {
     if (entry.frame !== frame) {
       entry.frame = frame;
       const g = entry.canvas.getContext('2d'),
-        w = 96,
-        h = 160,
+        w = entry.canvas.width,
+        h = entry.canvas.height,
         phase = t + v(51) * 20,
-        palette = [COLORS[b.type], P.ink, P.foreground];
+        palette = [
+          P.card,
+          [P.primary, P.production, P['leaf-shadow'], P.materials][
+            Math.floor(v(62) * 4)
+          ],
+          P.card,
+        ];
       g.fillStyle = palette[1];
       g.fillRect(0, 0, w, h);
-      let image = null;
-      if (b.adImage) {
-        image = advertImages.get(b.adImage);
-        if (!image) {
-          image = new Image();
-          image.src = b.adImage;
-          advertImages.set(b.adImage, image);
-        }
-      }
+      const image = b.adImage && advertImages.get(b.adImage);
       if (image?.complete && image.naturalWidth) {
         const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight),
           iw = image.naturalWidth * scale,
@@ -197,7 +226,9 @@ export function createArtwork(ctx) {
         const style = Math.floor(v(53) * 4);
         g.strokeStyle = palette[0];
         g.fillStyle = palette[0];
-        g.lineWidth = 2;
+        g.lineWidth = 5;
+        g.save();
+        g.translate(0, (h - 160) / 2);
         if (style === 0) {
           g.save();
           g.translate(48, 72);
@@ -252,50 +283,43 @@ export function createArtwork(ctx) {
           g.arc(48, 48, 21 + Math.sin(phase) * 3, 0, 7);
           g.stroke();
         }
+        g.restore();
         g.textAlign = 'center';
         g.fillStyle = palette[2];
-        g.font = 'bold 15px monospace';
+        g.font = '900 30px "Nunito Variable", sans-serif';
         g.fillText(
           ['ION', 'NØR', 'K-7', 'OXIDE', 'VEKT', 'ARC'][Math.floor(v(26) * 6)],
           48,
-          22,
+          46,
+          w - 12,
         );
-        g.font = 'bold 8px monospace';
+        g.font = 'bold 12px monospace';
         g.fillText(
           ['STAY ELECTRIC', 'AFTER HOURS', 'NEW HORIZONS', 'CITY SIGNAL'][
             style
           ],
           48,
-          137,
+          h - 38,
+          w - 12,
         );
-        g.font = '6px monospace';
-        g.fillText('TRANSMISSION / ' + String(b.id).padStart(3, '0'), 48, 150);
+        g.fillRect(25, h - 24, 46, 4);
       }
       // LED scanlines and a slow scanning highlight, tied to this building's phase.
-      g.fillStyle = P['ink'] + '55';
+      g.fillStyle = P['ink'] + '16';
       for (let yy = 0; yy < h; yy += 3) g.fillRect(0, yy, w, 1);
       g.fillStyle = P['foreground'] + '14';
-      g.fillRect(0, ((phase * 15) % 180) - 20, w, 16);
+      g.fillRect(0, ((phase * 24) % (h + 20)) - 20, w, 16);
     }
-    const top = iso(x, y + width, z + height);
+    const { width: w, height: h } = entry.canvas;
     ctx.save();
-    ctx.translate(...top);
-    ctx.transform(
-      (27 * width) / 96,
-      (-13.5 * width) / 96,
-      0,
-      height / 160,
-      0,
-      0,
-    );
-    // The display casing stays opaque when power is lost; only its light dims.
+    ctx.translate(...iso(x, y + width, z + height));
+    ctx.transform((27 * width) / w, (-13.5 * width) / w, 0, height / h, 0, 0);
+    // Keep the entire housing, including the bottom lip, in the baked model.
+    // The thin inner seal stays dark around both city ads and uploaded images.
     ctx.fillStyle = P.ink;
-    ctx.fillRect(0, 0, 96, 160);
-    ctx.globalAlpha *= on ? 0.85 : 0.15;
-    ctx.drawImage(entry.canvas, 0, 0);
-    ctx.strokeStyle = on ? P['concrete'] + '77' : P['steel'];
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, 96, 160);
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha *= on ? 1 : 0.15;
+    ctx.drawImage(entry.canvas, 3, 3, w - 6, h - 6);
     ctx.restore();
   }
   function building(b, t, ghost = false) {
@@ -307,33 +331,19 @@ export function createArtwork(ctx) {
       sx < -45 * zoom ||
       sx > W + 45 * zoom ||
       sy + 30 * zoom < 0 ||
-      sy - (b.h + 50) * zoom > H
+      sy - (roofHeight(b) + 52) * zoom > H
     )
       return;
     const on = net.get(b)?.active ?? (ghost || b.on);
     ctx.save();
-    ctx.translate(0, buildingGroundOffset(b, study));
+
     if (!ghost && obscuresFocus(b, selected)) ctx.globalAlpha *= 0.42;
     drawBuilding(b, on, t, {
-      zoom,
       ghost,
       selected: selected === b || hoveredBuilding === b,
-      study,
-      partOverrides,
-      facade:
+      display:
         b.design?.display === 'animated' || b.adImage
-          ? (v) => {
-              drawAdvert(
-                b,
-                t,
-                b.x + v.x / KIT_SIZE,
-                b.y + v.y / KIT_SIZE,
-                v.width / KIT_SIZE,
-                v.z * KIT_Z,
-                v.height * KIT_Z,
-                on,
-              );
-            }
+          ? (x, y, w, z, h) => drawAdvert(b, t, x, y, w, z, h, on)
           : undefined,
     });
     ctx.restore();
@@ -347,7 +357,6 @@ export function createArtwork(ctx) {
       panX,
       panY,
       mode,
-      grid,
       hover,
       selected,
       hoveredBuilding,
@@ -361,67 +370,53 @@ export function createArtwork(ctx) {
       layer,
       draft,
       preview,
-      study,
-      partOverrides,
+      previewOnly,
     } = frame);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = P['background'];
-    ctx.fillRect(0, 0, W, H);
-    let bg = ctx.createRadialGradient(
-      W * 0.55,
-      H * 0.5,
-      40,
-      W * 0.5,
-      H * 0.5,
-      W * 0.65,
-    );
-    bg.addColorStop(0, P['card']);
-    bg.addColorStop(1, P['background']);
-    ctx.fillStyle = bg;
+
+    ctx.fillStyle = previewOnly ? P.surface : P.water;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.translate(W * 0.53 + panX, H * 0.53 + panY);
     ctx.scale(zoom, zoom);
-    drawTerrain(frame);
-    const scenery = study
-      ? { lamps: [], props: [] }
-      : streetScenery(frame.streets);
-    const visibleFixture = (p) => {
-      const at = iso(p.x, p.y),
-        x = W * 0.53 + panX + at[0] * zoom,
-        y = H * 0.53 + panY + at[1] * zoom;
-      return (
-        x > -24 * zoom &&
-        x < W + 24 * zoom &&
-        y > -12 * zoom &&
-        y < H + 32 * zoom
-      );
+    const view = getWindow(frame);
+    const trees = drawTerrain(frame, view);
+    links = view.links;
+    if (view !== currentView || trees !== currentTrees) {
+      if (view !== currentView) prepareBuildingArt(view);
+      currentView = view;
+      currentTrees = trees;
+      // Static positions only need sorting when the buffered area changes.
+      objects = [
+        ...view.buildings.map((b) => ({ depth: b.x + b.y + 1, b })),
+        ...trees.map((tree) => ({ depth: tree.x + tree.y, tree })),
+        ...view.lamps.map((lamp) => ({ depth: lamp.x + lamp.y, lamp })),
+        ...view.props.map((prop) => ({ depth: prop.x + prop.y, prop })),
+      ].sort((a, b) => a.depth - b.depth);
+    }
+    // Merge moving pedestrians into the static depth order without re-sorting the city.
+    const left = (-W * 0.53 - panX) / zoom - 24,
+      right = left + W / zoom + 48;
+    const top = (-H * 0.53 - panY) / zoom - 12,
+      bottom = top + H / zoom + 44;
+    const visible = (p) => {
+      const x = (p.x - p.y) * 27,
+        y = (p.x + p.y) * 13.5;
+      return x > left && x < right && y > top && y < bottom;
     };
-    // foundations, service pipes and buildings in depth order
-    [
-      ...[...buildings.values()].map((b) => ({
-        x: b.x + 0.5,
-        y: b.y + 0.5,
-        b,
-      })),
-      ...walkers.map((w) => ({ x: w.x, y: w.y, w })),
-      ...scenery.lamps
-        .filter(visibleFixture)
-        .map((lamp) => ({ ...lamp, lamp })),
-      ...scenery.props
-        .filter(visibleFixture)
-        .map((prop) => ({ ...prop, prop })),
-    ]
-      .sort((a, b) => a.x + a.y - b.x - b.y)
-      .forEach((e) =>
-        e.b
-          ? building(e.b, clock)
-          : e.lamp
-            ? drawStreetLamp(e.lamp)
-            : e.prop
-              ? drawStreetProp(e.prop)
-              : pedestrian(e.w, clock),
-      );
+    const people = walkers
+      .filter(visible)
+      .sort((a, b) => a.x + a.y - (b.x + b.y));
+    let i = 0;
+    for (const obj of objects) {
+      while (i < people.length && people[i].x + people[i].y <= obj.depth)
+        drawPedestrian(people[i++], clock);
+      if (obj.b) building(obj.b, clock);
+      else if (obj.tree && visible(obj.tree)) drawTree(obj.tree);
+      else if (obj.lamp && visible(obj.lamp)) drawStreetLamp(obj.lamp);
+      else if (obj.prop && visible(obj.prop)) drawStreetProp(obj.prop);
+    }
+    while (i < people.length) drawPedestrian(people[i++], clock);
     drawConnections(clock);
     if (hover && citizen && mode !== 'inspect') {
       let { x, y } = hover;
@@ -453,7 +448,7 @@ export function createArtwork(ctx) {
         links = preview.links;
         ctx.save();
         ctx.setLineDash([3, 3]);
-        drawConnections(clock);
+        drawConnections(clock, layer === 'off' ? 'all' : layer);
         ctx.restore();
         links = existing;
       }
@@ -464,39 +459,27 @@ export function createArtwork(ctx) {
           : 'OCCUPIED / UNREVEALED'
         : serviceStatus(ghost, preview?.service) +
           (preview?.service.output ? ` / ${preview.service.output} metal` : '');
-      ctx.font = '9px monospace';
+      ctx.font = '800 9px "Nunito Variable", sans-serif';
       ctx.textAlign = 'center';
       const width = ctx.measureText(message).width + 12;
-      ctx.fillStyle = P.ink;
-      ctx.fillRect(label[0] - width / 2, label[1] - 10, width, 15);
+      ctx.fillStyle = P.card;
+      ctx.beginPath();
+      ctx.roundRect(label[0] - width / 2, label[1] - 10, width, 15, 7);
+      ctx.fill();
       ctx.fillStyle = valid ? P.foreground : P.danger;
       ctx.fillText(message, ...label);
     }
     ctx.restore();
-    let vignette = ctx.createRadialGradient(
-      W / 2,
-      H / 2,
-      H * 0.23,
-      W / 2,
-      H / 2,
-      W * 0.68,
-    );
-    vignette.addColorStop(0, P['ink'] + '00');
-    vignette.addColorStop(1, P['ink'] + '99');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
   }
 
   return {
     draw,
     clearCaches() {
-      advertCache.clear();
-      advertImages.clear();
+      currentView = undefined;
+      prepareBuildingArt({ buildings: [] });
     },
     dispose() {
-      advertCache.clear();
-      for (const image of advertImages.values()) image.src = '';
-      advertImages.clear();
+      prepareBuildingArt({ buildings: [] });
     },
   };
 }

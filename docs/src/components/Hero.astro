@@ -1,0 +1,66 @@
+---
+import { getEntry } from 'astro:content';
+import Island from './Island.astro';
+import { notes } from '../notes.mjs';
+import Cover from './Cover.astro';
+const articles = await Promise.all(
+  notes.map(async ({ slug, label }) => {
+    const entry = await getEntry('docs', slug);
+    if (!entry) throw new Error('Missing engineering note: ' + slug);
+    return {
+      slug,
+      label,
+      title: entry.data.title,
+      summary: entry.data.description,
+    };
+  }),
+);
+const base = import.meta.env.BASE_URL;
+const { data } = Astro.locals.starlightRoute.entry;
+---
+
+<div class="intro">
+  <div class="opening">
+    <p class="kicker">
+      <span></span>Game systems &amp; engineering
+    </p>
+    <h1 id="_top" data-page-title set:html={data.hero?.title ?? data.title} />
+    <p>{data.hero?.tagline}</p>
+    <a class="start" href={base + notes[0].slug + '/'}>
+      Explore {notes[0].label.toLowerCase()} <span aria-hidden="true">→</span>
+    </a>
+  </div>
+  <Island />
+</div>
+<section class="library" aria-labelledby="articles">
+  <h2 id="articles">Engineering notes</h2>
+  <div class="articles">
+    {articles.map(({ slug, label, title, summary }) => (
+      <a href={base + slug + '/'} class={slug}>
+        <Cover {slug} />
+        <div class="card-copy">
+          <p class="kicker">{label}</p>
+          <h3>{title}</h3>
+          <p>{summary}</p>
+        </div>
+        <span class="arrow" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M5 19 19 5M6 5h13v13" />
+          </svg>
+        </span>
+      </a>
+    ))}
+  </div>
+</section>
+<p class="art-credit">
+  City models and characters by <a href="https://kenney.nl/">Kenney</a>
+</p>

@@ -1,0 +1,33 @@
+---
+title: Sorting a street in two passes
+description: How a walker passes behind a tree without sorting the whole city again.
+---
+
+import DepthDemo from '../../components/DepthDemo.astro';
+
+A lamp on the waterfront used to poke through the leaves of a tree in front of it. We had painted the tree into the ground image. Every streetlight was drawn later, so every streetlight won the overlap.
+
+## Sort by the point of contact
+
+Move the worker along the path. The order below the slider goes from the first object drawn to the last. Watch what happens as the worker's feet move past the trunk.
+
+<DepthDemo />
+
+In our fixed isometric view, moving one tile along either city axis shifts the ground point down by 13.5 pixels before zoom. The renderer can compare **x + y** to decide which object is nearer. A lamp uses its base, a tree uses its roots and a walker uses their feet. The tree's shadow can stay on the ground.
+
+## Reuse the stationary order
+
+Most objects on a street hold their position. Sorting all of them every time someone takes a step repeats work.
+
+1. When the [prepared area](../render-window/) changes, sort the buildings, trees, lamps and props from back to front. Keep this list.
+2. On each draw, sort only the visible walkers. Step through the stationary list, inserting each walker just before the first object at the same or greater depth.
+
+For example, a lamp at depth 4 and a tree at depth 6 keep their order. A walker at depth 5 goes between them. Once the walker reaches 7, we draw them last.
+
+## Where the shortcut breaks
+
+For **S** stationary objects and **W** visible walkers, the merge visits at most **S + W** entries after sorting the walkers. The first sort still costs time whenever the prepared area changes.
+
+A single ground point works for an upright object. A bridge could need to appear both behind and in front of a pedestrian. That would call for separate pieces with independent draw positions. A taller sprite alone cannot solve it.
+
+The city's merge lives in `src/rendering/canvas/artwork.js`. A browser test samples the waterfront canopy and the visible shaft above it to catch the original bug.

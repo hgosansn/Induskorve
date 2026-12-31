@@ -21,6 +21,16 @@ const tokens = [
   'production',
   'danger',
   'soot',
+  'water',
+  'wave',
+  'shallows',
+  'sand',
+  'sand-shadow',
+  'leaf',
+  'leaf-light',
+  'leaf-shadow',
+  'trunk',
+  'grass',
 ] as const;
 export function readPalette() {
   const style = getComputedStyle(document.documentElement);

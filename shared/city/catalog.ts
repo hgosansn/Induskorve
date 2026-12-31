@@ -114,7 +114,7 @@ export const BUILDINGS = {
     ...civic,
     shortLabel: 'Skyscraper',
     description:
-      'A tall civic landmark with a powered facade display. Population is not simulated.',
+      'A tall civic landmark. Only towers with a built-in frame support LED displays.',
     label: 'Residential skyscraper',
     powerDemand: 10,
     requiresStorage: false,

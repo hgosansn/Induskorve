@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Input } from '@/components/ui/input';
 import {
   defaultDraft,
+  framedTower,
   isCivicKind,
   moduleKinds,
   type BuildingModule,
@@ -23,15 +24,42 @@ import {
 } from '../../domain/city/model';
 import type { CityStore } from '../../application/city-store';
 import { BUILDINGS, MODULES, buildingStats } from '../../domain/city/catalog';
-import { Plus } from 'lucide-react';
-import { architectureForms } from '../../rendering/assembly/building-form';
+import {
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  BookOpen,
+  Factory,
+  Zap,
+  Warehouse,
+  House,
+  Building2,
+  Store,
+} from 'lucide-react';
+import {
+  displayOpeningFor,
+  modelFor,
+  modelsFor,
+  shapes,
+} from '../../rendering/canvas/building-layout';
+
+const icons = {
+  power: Zap,
+  warehouse: Warehouse,
+  factory: Factory,
+  residential: House,
+  skyscraper: Building2,
+  shop: Store,
+};
 
 export function BuildingWorkshop({
   store,
+  browse = false,
   open: controlledOpen,
   onOpenChange,
 }: {
   store: CityStore;
+  browse?: boolean;
   open?: boolean;
   onOpenChange?(open: boolean): void;
 }) {
@@ -47,15 +75,34 @@ export function BuildingWorkshop({
     on: true,
     modules: draft.modules,
   });
-  const forms = architectureForms(draft.kind),
-    civic = isCivicKind(draft.kind);
+  const [active, setActive] = useState(true);
+  const variants = shapes.flatMap((shape) =>
+    modelsFor(draft.kind, shape).map((model, index) => ({
+      model,
+      shape,
+      seed: index / 1_000_000,
+    })),
+  );
+  const model = modelFor(draft.kind, draft.design.shape, draft.seed);
+  const current = variants.findIndex((v) => v.model === model);
+  const hasFrame = !!displayOpeningFor(model);
+  const step = (delta: number) => {
+    const choice =
+      variants[(current + delta + variants.length) % variants.length]!;
+    setDraft({
+      ...draft,
+      design: { ...draft.design, shape: choice.shape },
+      seed: choice.seed,
+    });
+  };
+  const civic = isCivicKind(draft.kind);
   const design = (patch: Partial<BuildingDesign>) =>
     setDraft((d) => ({ ...d, design: { ...d.design, ...patch } }));
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (value) {
+        if (value && !browse) {
           store.getState().cancel();
           setDraft(store.getState().draft);
         }
@@ -63,27 +110,67 @@ export function BuildingWorkshop({
       }}
     >
       <DialogTrigger asChild>
-        <Button>
-          <Plus />
-          Add building
-        </Button>
+        {browse ? (
+          <Button variant="outline">
+            <BookOpen />
+            Building collection
+          </Button>
+        ) : (
+          <Button className="join-action">
+            <Plus />
+            Add building
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Design your building</DialogTitle>
+          <DialogTitle>
+            {browse ? 'Building collection' : 'Design your building'}
+          </DialogTitle>
           <DialogDescription>
-            Choose its purpose, configure its machinery, then preview nearby
-            services before placing it.
+            {browse
+              ? 'Explore the city’s buildings and try out upgrades here. Your city stays unchanged.'
+              : 'Pick a building and customize it before choosing a plot.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 gap-6 overflow-y-auto sm:grid-cols-2">
           <div className="self-start sm:sticky sm:top-0">
-            <BuildingPreview draft={draft} />
-            <p className="mt-3 text-xs text-muted-foreground">
-              {civic
-                ? 'One tile footprint · homes and shops use local power; population and trade are not simulated yet.'
-                : 'One tile footprint · machinery shown in operating condition. Power, storage and neighboring heat recovery determine actual output.'}
-            </p>
+            <BuildingPreview
+              draft={draft}
+              active={!browse || active}
+              className="h-52 sm:h-80"
+            />
+            <div className="my-3 flex items-center justify-between gap-2">
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="Previous model"
+                onClick={() => step(-1)}
+              >
+                <ChevronLeft />
+              </Button>
+              <span className="font-bold">
+                {BUILDINGS[draft.kind].shortLabel} · {current + 1} /{' '}
+                {variants.length}
+              </span>
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="Next model"
+                onClick={() => step(1)}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+            {browse && (
+              <Button
+                variant="outline"
+                aria-pressed={active}
+                onClick={() => setActive(!active)}
+              >
+                {active ? 'Operating' : 'Idle'}
+              </Button>
+            )}
           </div>
           <div className="space-y-5">
             <fieldset>
@@ -97,60 +184,46 @@ export function BuildingWorkshop({
                       ...d,
                       kind: v as BuildingKind,
                       modules: [],
+                      seed: v === 'skyscraper' ? framedTower.seed : d.seed,
                       height:
                         v === 'skyscraper' ? Math.max(72, d.height) : d.height,
                       design: {
                         ...d.design,
                         shape:
                           v === 'skyscraper'
-                            ? 'tower'
+                            ? framedTower.shape
                             : v === 'shop'
                               ? 'block'
                               : d.design.shape,
-                        display:
-                          v === 'skyscraper'
-                            ? 'animated'
-                            : v === 'residential' || v === 'shop'
-                              ? 'none'
-                              : d.design.display,
+                        display: v === 'skyscraper' ? 'animated' : 'none',
                       },
                     }));
                 }}
                 aria-label="Building purpose"
-                className="flex-wrap justify-start"
+                className="purpose-grid"
               >
-                {(Object.keys(BUILDINGS) as BuildingKind[]).map((value) => (
-                  <ToggleGroupItem key={value} value={value}>
-                    {BUILDINGS[value].shortLabel}
-                  </ToggleGroupItem>
-                ))}
+                {(Object.keys(BUILDINGS) as BuildingKind[]).map((value) => {
+                  const Icon = icons[value];
+                  return (
+                    <ToggleGroupItem
+                      key={value}
+                      value={value}
+                      data-kind={value}
+                    >
+                      <Icon />
+                      {BUILDINGS[value].shortLabel}
+                    </ToggleGroupItem>
+                  );
+                })}
               </ToggleGroup>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                 {BUILDINGS[draft.kind].description}
               </p>
             </fieldset>
-            <fieldset>
-              <legend className="mb-2 text-sm">Architecture</legend>
-              <ToggleGroup
-                type="single"
-                value={draft.design.shape}
-                onValueChange={(v) => {
-                  if (v) design({ shape: v as BuildingDesign['shape'] });
-                }}
-                aria-label="Building shape"
-              >
-                {(['block', 'stepped', 'tower'] as const).map((v) => (
-                  <ToggleGroupItem key={v} value={v} className="capitalize">
-                    {forms[v].label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {forms[draft.design.shape].description}
-              </p>
-            </fieldset>
             <div>
-              <Label htmlFor="building-height">Height · {draft.height}</Label>
+              <Label htmlFor="building-height">
+                Building size · {draft.height}
+              </Label>
               <Input
                 id="building-height"
                 type="range"
@@ -211,77 +284,55 @@ export function BuildingWorkshop({
                   checked={draft.design.balcony}
                   onChange={(e) => design({ balcony: e.target.checked })}
                 />
-                {civic ? 'Balconies / entrance canopy' : 'Service balcony'}
+                Entrance canopy
               </Label>
             </fieldset>
-            <fieldset>
-              <legend className="mb-2 text-sm">Facade display</legend>
-              <ToggleGroup
-                type="single"
-                value={draft.design.display}
-                onValueChange={(v) => {
-                  if (v) design({ display: v as BuildingDesign['display'] });
-                }}
-                aria-label="Facade display"
-              >
-                <ToggleGroupItem value="animated">Animated LED</ToggleGroupItem>
-                <ToggleGroupItem value="none">No display</ToggleGroupItem>
-              </ToggleGroup>
-            </fieldset>
-            <div className="space-y-2">
-              <Label htmlFor="layout-seed">Layout seed</Label>
-              <Input
-                id="layout-seed"
-                type="number"
-                min={0}
-                max={1000000}
-                value={Math.round(draft.seed * 1000000)}
-                onChange={(e) =>
-                  setDraft((d) => ({
-                    ...d,
-                    seed:
-                      Math.max(
-                        0,
-                        Math.min(
-                          1000000,
-                          Math.trunc(Number(e.target.value) || 0),
-                        ),
-                      ) / 1000000,
-                  }))
-                }
-              />
-              <Button
-                variant="outline"
-                onClick={() =>
-                  setDraft((d) => ({
-                    ...d,
-                    seed:
-                      ((Math.round(d.seed * 1000000) + 1) % 1000001) / 1000000,
-                  }))
-                }
-              >
-                Generate another layout
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                Keep a seed to rebuild the same layout. It also sets the
-                facade's lighting and display pattern.
+            {hasFrame ? (
+              <fieldset>
+                <legend className="mb-2 text-sm">Facade display</legend>
+                <ToggleGroup
+                  type="single"
+                  value={draft.design.display}
+                  onValueChange={(v) => {
+                    if (v) design({ display: v as BuildingDesign['display'] });
+                  }}
+                  aria-label="Facade display"
+                >
+                  <ToggleGroupItem value="animated">
+                    Animated LED
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="none">No display</ToggleGroupItem>
+                </ToggleGroup>
+              </fieldset>
+            ) : draft.kind === 'skyscraper' ? (
+              <p className="text-sm text-muted-foreground">
+                Windows on both sides. Choose model 3 for a framed LED display.
               </p>
-            </div>
+            ) : null}
           </div>
         </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              store.getState().prepare(draft);
-              setOpen(false);
-            }}
-          >
-            Choose location
-          </Button>
-        </div>
+        {!browse && (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                store.getState().prepare(
+                  hasFrame
+                    ? draft
+                    : {
+                        ...draft,
+                        design: { ...draft.design, display: 'none' },
+                      },
+                );
+                setOpen(false);
+              }}
+            >
+              Choose location
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

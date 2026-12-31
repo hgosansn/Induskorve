@@ -265,7 +265,7 @@ export function CityGuide({
                     <section
                       key={id}
                       aria-label={status.definition.label}
-                      className="border-b border-border pb-5"
+                      className="project-card rounded-xl bg-muted p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <h3 className="font-medium">
@@ -290,7 +290,7 @@ export function CityGuide({
                         aria-valuemin={0}
                         aria-valuemax={status.definition.cost}
                         aria-valuenow={status.delivered}
-                        className="my-3 h-1 bg-muted"
+                        className="my-3 h-2 overflow-hidden rounded-full bg-background"
                       >
                         <div
                           className="h-full bg-materials"

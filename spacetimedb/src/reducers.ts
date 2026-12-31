@@ -62,7 +62,8 @@ const world = (ctx: Context) => {
   return row;
 };
 const requireAuth = (ctx: Context) => {
-  if (ctx.env.INDUSKORVE_DEV_AUTH === 'local-tests') return;
+  // Guest names are labels. All permissions still use the server-issued sender.
+  if (ctx.env.INDUSKORVE_AUTH_MODE === 'name') return;
   const jwt = ctx.senderAuth.jwt,
     client = ctx.env.SPACETIMEAUTH_CLIENT_ID;
   if (!acceptsSpacetimeAuth(jwt, client))
@@ -217,7 +218,7 @@ function ensurePresence(ctx: Context) {
       updatedAt: ctx.timestamp,
     });
 }
-export const init = database.init((ctx) => {
+function ensureWorld(ctx: Context) {
   if (ctx.db.world.id.find(0)) return;
   ctx.db.world.insert({
     id: 0,
@@ -264,17 +265,29 @@ export const init = database.init((ctx) => {
     ),
     tick: 1n,
   });
-});
+}
+export const init = database.init(ensureWorld);
+
+function refreshSessionCount(ctx: Context) {
+  const count = { id: 0, total: ctx.db.session.count() };
+  if (ctx.db.activeSessions.id.find(0)) ctx.db.activeSessions.id.update(count);
+  else ctx.db.activeSessions.insert(count);
+}
+
 export const clientConnected = database.clientConnected((ctx) => {
+  // Updating an existing starter module does not run the init lifecycle again.
+  ensureWorld(ctx);
   if (ctx.connectionId && !ctx.db.session.connectionId.find(ctx.connectionId))
     ctx.db.session.insert({
       connectionId: ctx.connectionId,
       identity: ctx.sender,
     });
+  refreshSessionCount(ctx);
   if (ctx.db.citizen.identity.find(ctx.sender)) ensurePresence(ctx);
 });
 export const clientDisconnected = database.clientDisconnected((ctx) => {
   if (ctx.connectionId) ctx.db.session.connectionId.delete(ctx.connectionId);
+  refreshSessionCount(ctx);
   if ([...ctx.db.session.identity.filter(ctx.sender)].length) return;
   const presence = ctx.db.presence.identity.find(ctx.sender);
   if (presence)

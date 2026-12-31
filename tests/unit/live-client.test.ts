@@ -83,6 +83,25 @@ describe('live client boundaries', () => {
       }).mode,
     ).toBe('live');
   });
+  it('allows a name only when guest mode is explicit', () => {
+    const env = {
+      VITE_CITY_MODE: 'live',
+      VITE_SPACETIMEDB_URI: 'https://maincloud.spacetimedb.com',
+      VITE_SPACETIMEDB_DATABASE: 'city',
+    };
+    expect(() => readCityConfiguration(env)).toThrow(/incomplete/);
+    expect(() =>
+      readCityConfiguration({ ...env, VITE_CITY_AUTH: 'typo' }),
+    ).toThrow(/incomplete/);
+    expect(readCityConfiguration({ ...env, VITE_CITY_AUTH: 'name' })).toEqual({
+      mode: 'live',
+      configuration: {
+        auth: 'name',
+        uri: env.VITE_SPACETIMEDB_URI,
+        database: 'city',
+      },
+    });
+  });
   it('round trips u64 command fields without numeric coercion', () => {
     const command = {
       kind: 'set-operating' as const,

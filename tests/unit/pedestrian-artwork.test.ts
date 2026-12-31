@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createPedestrianRenderer,
   pedestrianAppearance,
-  pedestrianPose,
 } from '../../src/rendering/canvas/pedestrians';
 import type { Walker } from '../../src/rendering/canvas/view-model';
 import type { Palette } from '../../src/rendering/palette';
@@ -21,7 +20,6 @@ const walker = (phase = 0): Walker => ({
   tx: 1,
   ty: 0,
   phase,
-  color: palette.materials,
   ambient: true,
   moving: false,
 });
@@ -89,30 +87,10 @@ function recording() {
   };
 }
 describe('pedestrian identity and gait artwork', () => {
-  it('reuses cached torso sprites while moving legs and arms continue to animate', () => {
-    const staticBody = recording();
-    const createElement = vi.fn(() => ({
-      width: 0,
-      height: 0,
-      getContext: () => staticBody.ctx,
-    }));
-    vi.stubGlobal('document', { createElement });
-    const output = recording(),
-      w = { ...walker(0.62), moving: true };
-    output.draw(w, 0);
-    const staticCommands = staticBody.calls.length;
-    output.draw(w, 0.3);
-    expect(createElement).toHaveBeenCalledTimes(1);
-    expect(staticBody.calls).toHaveLength(staticCommands);
-    const images = output.calls.filter((c) => c[0] === 'image');
-    expect(images).toHaveLength(2);
-    expect(images[0]![1]).toBe(images[1]![1]);
-  });
   it('keeps named and ambient appearances stable across routes, positions, names and frames', () => {
     const ambient = walker(0.31);
-    expect(
-      pedestrianAppearance({ ...ambient, x: 100, y: -50, tx: 101 }),
-    ).toEqual(pedestrianAppearance(ambient));
+    const moved = { ...ambient, x: 100, y: -50, tx: 101 };
+    expect(pedestrianAppearance(moved)).toEqual(pedestrianAppearance(ambient));
     const citizen = {
       ...ambient,
       ambient: false,
@@ -125,30 +103,18 @@ describe('pedestrian identity and gait artwork', () => {
         person: { id: 'stable-id', name: 'Renamed' },
       }),
     ).toEqual(pedestrianAppearance(citizen));
-    const appearance = pedestrianAppearance(citizen);
-    expect(Object.keys(palette)).toContain(appearance.coat);
-    expect(Object.keys(palette)).toContain(appearance.skin);
   });
-  it('distributes six silhouette families, dimensions and cadences through stable identities', () => {
-    const appearances = Array.from({ length: 48 }, (_, i) =>
+  it('distributes Mini Characters, heights and cadences through stable identities', () => {
+    const appearances = Array.from({ length: 160 }, (_, i) =>
       pedestrianAppearance(walker(i * 0.31)),
     );
-    expect(new Set(appearances.map((a) => a.kind)).size).toBe(6);
+    expect(new Set(appearances.map((a) => a.kind)).size).toBe(14);
+    // Keep every variant within the projected doorway height at 1×.
+    expect(appearances.every(({ height }) => height >= 4 && height <= 5)).toBe(
+      true,
+    );
     expect(new Set(appearances.map((a) => a.height)).size).toBeGreaterThan(6);
-    expect(new Set(appearances.map((a) => a.build)).size).toBeGreaterThan(4);
     expect(new Set(appearances.map((a) => a.cadence)).size).toBeGreaterThan(5);
-  });
-  it('freezes idle and waiting poses but varies moving gait without altering identity', () => {
-    const w = walker(2.17),
-      appearance = pedestrianAppearance(w);
-    expect(pedestrianPose(w, 0)).toEqual(pedestrianPose(w, 100));
-    w.moving = true;
-    w.wait = 2;
-    expect(pedestrianPose(w, 0)).toEqual(pedestrianPose(w, 100));
-    w.wait = 0;
-    expect(pedestrianPose(w, 0)).not.toEqual(pedestrianPose(w, 0.19));
-    expect(pedestrianAppearance(w)).toEqual(appearance);
-    expect(pedestrianPose(w, 5)).toEqual(pedestrianPose(w, 5));
   });
   it('renders a still idle body and labels only named citizens without mutating walkers', () => {
     const w = walker(0.93),

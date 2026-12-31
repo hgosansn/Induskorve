@@ -1,3 +1,4 @@
+import { homeZoom } from '../../src/rendering/canvas/geometry';
 import { expect, test, type Locator } from '@playwright/test';
 const pixels = (canvas: Locator) =>
   canvas.evaluate(async (el: HTMLCanvasElement) => {
@@ -20,34 +21,49 @@ test('civic families show their own architecture and a live right-wall display w
     localStorage.getItem('induskorve:city:v3'),
   );
   await page.getByRole('button', { name: 'City', exact: true }).click();
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
-  const atlas = page.getByRole('dialog', { name: 'Design atlas', exact: true }),
-    canvas = atlas.getByLabel('Configured building preview', { exact: true });
+  await page
+    .getByRole('button', { name: 'Building collection', exact: true })
+    .click();
+  const collection = page.getByRole('dialog', {
+      name: 'Building collection',
+      exact: true,
+    }),
+    canvas = collection.getByLabel('Configured building preview', {
+      exact: true,
+    });
   const images = [];
   for (const name of ['Homes', 'Skyscraper', 'Shops']) {
-    await atlas.getByRole('radio', { name, exact: true }).click();
-    await expect(atlas.getByText(/^Fit checked:/)).toBeVisible();
-    const options = await atlas
-      .getByLabel('Why is this part here?')
-      .locator('option')
-      .allTextContents();
-    expect(options.join(' ')).not.toMatch(
-      /furnace|scrubber|gantry|stock|turbine/i,
-    );
+    await collection.getByRole('radio', { name, exact: true }).click();
+    await expect(
+      collection.getByText('Local services', { exact: true }),
+    ).toBeVisible();
     const active = await pixels(canvas);
     images.push(active);
-    await atlas.getByRole('button', { name: 'Operating', exact: true }).click();
+    await collection
+      .getByRole('button', { name: 'Operating', exact: true })
+      .click();
     await expect.poll(() => pixels(canvas)).not.toBe(active);
-    await atlas.getByRole('button', { name: 'Idle', exact: true }).click();
+    await collection.getByRole('button', { name: 'Idle', exact: true }).click();
     await expect.poll(() => pixels(canvas)).toBe(active);
   }
   expect(new Set(images).size).toBe(3);
-  await atlas.getByRole('radio', { name: 'Skyscraper', exact: true }).click();
+  await collection
+    .getByRole('radio', { name: 'Skyscraper', exact: true })
+    .click();
+  const led = collection.getByRole('radio', { name: 'Animated LED' });
+  await expect(led).toBeChecked();
+  for (let i = 0; i < 4; i++) {
+    await collection.getByRole('button', { name: 'Next model' }).click();
+    await expect(led).toHaveCount(0);
+    await expect(collection.getByText(/Windows on both sides/)).toBeVisible();
+  }
+  await collection.getByRole('button', { name: 'Next model' }).click();
+  await expect(led).toBeChecked();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const first = await pixels(canvas);
   await expect.poll(() => pixels(canvas)).not.toBe(first);
-  await atlas
-    .getByRole('button', { name: 'Facade display', exact: true })
+  await collection
+    .getByRole('radio', { name: 'No display', exact: true })
     .click();
   const off = await pixels(canvas);
   await page.waitForTimeout(300);
@@ -97,7 +113,7 @@ test('homes shops and skyscrapers can be placed and saved with old structures pr
     const rect = await canvas.boundingBox();
     const zoom = Math.max(
       0.35,
-      Math.min(3.5, Math.min(rect!.width / 1100, rect!.height / 750) * 1.1),
+      Math.min(3.5, homeZoom(rect!.width, rect!.height)),
     );
     await canvas.click({
       position: {

@@ -1,3 +1,4 @@
+import { homeZoom } from '../../src/rendering/canvas/geometry';
 import { test, expect, type Locator } from '@playwright/test';
 import { createHash } from 'node:crypto';
 async function canvasHash(canvas: Locator) {
@@ -60,7 +61,7 @@ test('repairs the founding intersection and rejects construction on roads', asyn
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const canvas = page.locator('main > canvas'),
     box = (await canvas.boundingBox())!;
-  const zoom = Math.min(box.width / 1100, box.height / 750) * 1.1;
+  const zoom = homeZoom(box.width, box.height);
   await canvas.click({
     position: {
       x: box.width * 0.53 - 13.5 * zoom,
@@ -108,35 +109,25 @@ test('workshop design persists through ghost placement and reload', async ({
   await join(page);
   await page.getByRole('button', { name: 'Add building' }).click();
   await page.getByRole('radio', { name: 'Storage', exact: true }).click();
-  await page.getByRole('radio', { name: 'Slender tower', exact: true }).click();
-  await page.getByRole('radio', { name: 'No display', exact: true }).click();
-  await page.getByLabel('Service balcony').uncheck();
+  await expect(page.getByRole('radio', { name: 'Animated LED' })).toHaveCount(
+    0,
+  );
+  await page.getByLabel('Entrance canopy').uncheck();
   await page.getByRole('checkbox', { name: 'Loading bay' }).check();
   const preview = page.getByLabel('Configured building preview');
-  await page.getByLabel('Layout seed', { exact: true }).fill('734123');
+  await page.waitForLoadState('networkidle');
   const layout = await canvasHash(preview);
-  await page
-    .getByRole('button', { name: 'Generate another layout', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Next model' }).click();
   await expect.poll(() => canvasHash(preview)).not.toBe(layout);
-  await page.getByLabel('Layout seed', { exact: true }).fill('734123');
+  await page.getByRole('button', { name: 'Previous model' }).click();
   await expect.poll(() => canvasHash(preview)).toBe(layout);
-  expect(
-    await page
-      .getByRole('dialog')
-      .evaluate((el) => getComputedStyle(el).borderRadius),
-  ).toBe('0px');
-  expect(
-    await page
-      .getByRole('button', { name: 'Choose location' })
-      .evaluate((el) => getComputedStyle(el).borderRadius),
-  ).toBe('0px');
+  await expect(page.getByRole('dialog')).not.toHaveCSS('border-radius', '0px');
   await page.screenshot({ path: 'test-results/workshop.png' });
   await page.getByRole('button', { name: 'Choose location' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const canvas = page.locator('main > canvas');
   const box = (await canvas.boundingBox())!;
-  const zoom = Math.min(box.width / 1100, box.height / 750) * 1.1;
+  const zoom = homeZoom(box.width, box.height);
   await page.mouse.move(box.width * 0.53, box.height * 0.53 + 40.5 * zoom);
   await page.screenshot({ path: 'test-results/ghost.png' });
   await canvas.click({
@@ -153,13 +144,13 @@ test('workshop design persists through ghost placement and reload', async ({
   expect(save.buildings[1].type).toBe('warehouse');
   expect(save.buildings[1].modules).toEqual(['loading-bay']);
   expect(save.appearances[1].design).toEqual({
-    shape: 'tower',
+    shape: 'stepped',
     stacks: true,
     balcony: false,
     display: 'none',
   });
   expect(save.appearances[1].height).toBe(48);
-  expect(save.appearances[1].seed).toBe(0.734123);
+  expect(save.appearances[1].seed).toBe(0.000002);
   expect(errors).toEqual([]);
 });
 test('cancel is non-mutating and bottom stays clear on mobile', async ({
@@ -281,7 +272,7 @@ test('real production, full storage, dispatch and outage are visible in the insp
   await page.screenshot({ path: 'test-results/industry.png' });
 });
 
-test('asset atlas renders each family and module without editing the city', async ({
+test('collection renders each family and module without editing the city', async ({
   page,
 }) => {
   // This integration check captures every family and module; allow headroom on shared CI runners.
@@ -295,105 +286,60 @@ test('asset atlas renders each family and module without editing the city', asyn
     localStorage.getItem('induskorve:city:v3'),
   );
   await canvasHash(page.locator('main > canvas'));
-  await page.screenshot({ path: 'test-results/nocturne-district.png' });
+  await page.screenshot({ path: 'test-results/island-district.png' });
   await page.getByRole('button', { name: 'City', exact: true }).click();
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
-  const atlas = page.getByRole('dialog', { name: 'Design atlas', exact: true });
-  const canvas = atlas.locator('canvas');
+  await page
+    .getByRole('button', { name: 'Building collection', exact: true })
+    .click();
+  const collection = page.getByRole('dialog', {
+    name: 'Building collection',
+    exact: true,
+  });
+  const canvas = collection.locator('canvas');
   const pixels = () => canvasHash(canvas);
   for (const [family, equipment] of [
     ['Power', ['Extra turbine', 'Heat recovery']],
     ['Foundry', ['Second furnace', 'Exhaust scrubber']],
-    ['Freight', ['Loading bay', 'Solar roof']],
+    ['Storage', ['Loading bay', 'Solar roof']],
   ] as const) {
-    await atlas.getByRole('radio', { name: family, exact: true }).click();
-    for (const module of equipment) {
+    await collection.getByRole('radio', { name: family, exact: true }).click();
+    for (const name of equipment) {
+      const item = collection.getByRole('checkbox', { name: new RegExp(name) });
       const before = await pixels();
-      await atlas.getByRole('checkbox', { name: new RegExp(module) }).uncheck();
+      await item.check();
       await expect.poll(pixels).not.toBe(before);
-      await atlas.getByRole('checkbox', { name: new RegExp(module) }).check();
+      await item.uncheck();
       await expect.poll(pixels).toBe(before);
     }
-    await expect(atlas.getByText(/^Fit checked:/)).toBeVisible();
-    const composed = await pixels();
-    await atlas
-      .getByLabel('Why is this part here?')
-      .selectOption(
-        family === 'Power'
-          ? 'cooler'
-          : family === 'Foundry'
-            ? 'extraction'
-            : 'solar',
-      );
-    await expect.poll(pixels).not.toBe(composed);
-    await expect(atlas.getByText(/^Mounted on:/)).toContainText(
-      family === 'Freight' ? 'Storage hall' : 'Foundation and apron',
-    );
-    const dimmed = await pixels();
-    await atlas.getByRole('button', { name: 'Part only', exact: true }).click();
-    await expect.poll(pixels).not.toBe(dimmed);
-    await expect(
-      atlas.getByRole('button', { name: 'Part only', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await atlas.getByRole('button', { name: 'Part only', exact: true }).click();
-    await expect.poll(pixels).toBe(dimmed);
-    if (family === 'Power')
-      await page.screenshot({ path: 'test-results/atlas-part-role.png' });
-    await atlas.getByLabel('Why is this part here?').selectOption('all');
-    await expect.poll(pixels).toBe(composed);
-    await page.screenshot({
-      path: `test-results/atlas-${family.toLowerCase()}.png`,
-    });
   }
-  await atlas.getByRole('radio', { name: 'Foundry', exact: true }).click();
-  const assembled = await pixels();
-  await atlas
-    .getByRole('button', { name: 'Separate layers', exact: true })
-    .click();
-  await expect.poll(pixels).not.toBe(assembled);
-  await page.screenshot({ path: 'test-results/atlas-exploded.png' });
-  for (const layer of [
-    'foundation',
-    'shell',
-    'machinery',
-    'modules',
-    'services',
-  ]) {
-    await atlas.getByRole('radio', { name: layer, exact: true }).click();
-    await expect(
-      atlas.getByRole('radio', { name: layer, exact: true }),
-    ).toHaveAttribute('data-state', 'on');
-  }
-  await atlas.getByRole('radio', { name: 'Complete', exact: true }).click();
-  const operating = await pixels();
-  await atlas.getByRole('button', { name: 'Operating', exact: true }).click();
-  await expect.poll(pixels).not.toBe(operating);
-  await expect(
-    atlas.getByRole('button', { name: 'Idle', exact: true }),
-  ).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem('induskorve:city:v3')),
   ).toBe(saved);
   expect(errors).toEqual([]);
 });
 
-test('asset atlas fits a narrow screen and returns focus when dismissed', async ({
+test('collection fits a narrow screen and returns focus when dismissed', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'City', exact: true }).click();
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
-  const atlas = page.getByRole('dialog', { name: 'Design atlas', exact: true });
-  await expect(atlas).toBeVisible();
-  expect(await atlas.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  );
-  await page.screenshot({ path: 'test-results/atlas-mobile.png' });
+  await page
+    .getByRole('button', { name: 'Building collection', exact: true })
+    .click();
+  const collection = page.getByRole('dialog', {
+    name: 'Building collection',
+    exact: true,
+  });
+  await expect(collection).toBeVisible();
+  expect(
+    await collection.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.screenshot({ path: 'test-results/collection-mobile.png' });
   await page.keyboard.press('Escape');
-  await expect(atlas).toHaveCount(0);
+  await expect(collection).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Design atlas', exact: true }),
+    page.getByRole('button', { name: 'Building collection', exact: true }),
   ).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(
@@ -401,98 +347,7 @@ test('asset atlas fits a narrow screen and returns focus when dismissed', async 
   ).toBeFocused();
 });
 
-test('facade profiles and mounted displays change the architecture without editing the city', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const saved = await page.evaluate(() =>
-    localStorage.getItem('induskorve:city:v3'),
-  );
-  await page.getByRole('button', { name: 'City', exact: true }).click();
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
-  const atlas = page.getByRole('dialog', { name: 'Design atlas', exact: true });
-  const pixels = () => canvasHash(atlas.locator('canvas'));
-  let previousProfile = await pixels();
-  for (const profile of ['Wide hall', 'Slender tower', 'Terraces']) {
-    await atlas.getByRole('radio', { name: profile, exact: true }).click();
-    await expect.poll(pixels).not.toBe(previousProfile);
-    previousProfile = await pixels();
-    await page.screenshot({
-      path: `test-results/facade-${profile.toLowerCase().replaceAll(' ', '-')}.png`,
-    });
-  }
-  await atlas
-    .getByRole('button', { name: 'Facade display', exact: true })
-    .click();
-  await expect.poll(pixels).not.toBe(previousProfile);
-  await page.screenshot({ path: 'test-results/facade-display.png' });
-  await atlas
-    .getByRole('button', { name: 'Facade display', exact: true })
-    .click();
-  await expect.poll(pixels).toBe(previousProfile);
-  expect(
-    await page.evaluate(() => localStorage.getItem('induskorve:city:v3')),
-  ).toBe(saved);
-});
-
-test('WFC lab varies reproducibly, exposes floor sections and preserves the city', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
-  const saved = await page.evaluate(() =>
-    localStorage.getItem('induskorve:city:v3'),
-  );
-  await page.getByRole('button', { name: 'City', exact: true }).click();
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
-  const atlas = page.getByRole('dialog', { name: 'Design atlas', exact: true });
-  await atlas.getByRole('radio', { name: 'WFC lab', exact: true }).click();
-  const pixels = () => canvasHash(atlas.getByLabel('WFC building preview'));
-  await expect(atlas.getByRole('status')).toContainText('all floors connected');
-  const initial = await pixels();
-  await page.screenshot({ path: 'test-results/wfc-terraces.png' });
-  await atlas.getByRole('button', { name: 'Next seed', exact: true }).click();
-  await expect.poll(pixels).not.toBe(initial);
-  await atlas.getByLabel('Generation seed').fill('42');
-  await expect.poll(pixels).toBe(initial);
-  for (const style of ['Spire', 'Courtyard']) {
-    await atlas.getByRole('radio', { name: style, exact: true }).click();
-    await expect(atlas.getByRole('status')).toContainText('Solved');
-    await page.screenshot({
-      path: `test-results/wfc-${style.toLowerCase()}.png`,
-    });
-  }
-  const complete = await pixels();
-  await atlas.getByRole('slider').fill('2');
-  await expect.poll(pixels).not.toBe(complete);
-  await expect(
-    atlas.getByRole('table', { name: 'Floor 2 plan' }),
-  ).toBeVisible();
-  const section = await pixels();
-  await atlas
-    .getByRole('button', { name: 'Show structure', exact: true })
-    .click();
-  await expect.poll(pixels).not.toBe(section);
-  await page.screenshot({ path: 'test-results/wfc-section.png' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await atlas.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  );
-  await atlas.getByLabel('Generation seed').fill('73');
-  await expect(atlas.getByRole('status')).toContainText('Solved');
-  await page.screenshot({ path: 'test-results/wfc-mobile.png' });
-  expect(
-    await page.evaluate(() => localStorage.getItem('induskorve:city:v3')),
-  ).toBe(saved);
-  expect(errors).toEqual([]);
-});
-
-test('modular city renders at district and close zoom with no storage rewrite', async ({
+test('Kenney city renders at district and close zoom with no storage rewrite', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -515,11 +370,11 @@ test('modular city renders at district and close zoom with no storage rewrite', 
     return unique.size;
   });
   expect(colors).toBeGreaterThan(100);
-  await page.screenshot({ path: 'test-results/modular-city.png' });
+  await page.screenshot({ path: 'test-results/kenney-city.png' });
   await page.mouse.move(760, 530);
   await page.mouse.wheel(0, -650);
   await canvasHash(canvas);
-  await page.screenshot({ path: 'test-results/modular-city-close.png' });
+  await page.screenshot({ path: 'test-results/kenney-city-close.png' });
   expect(
     await page.evaluate(() => localStorage.getItem('induskorve:city:v3')),
   ).toBe(saved);
@@ -578,7 +433,9 @@ test('canvases stop repainting when reduced-motion idle or covered by a dialog',
   const covered = await counts();
   await page.waitForTimeout(250);
   expect((await counts()).city).toBe(covered.city);
-  await page.getByRole('button', { name: 'Design atlas', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Building collection', exact: true })
+    .click();
   await expect.poll(async () => (await counts()).preview).toBeGreaterThan(0);
   const preview = await counts();
   await expect
@@ -591,8 +448,8 @@ test('canvases stop repainting when reduced-motion idle or covered by a dialog',
   await page.waitForTimeout(250);
   expect(await counts()).toEqual(still);
   await page.keyboard.press('Escape');
-  // The atlas exits before its parent dialog regains the dismissal layer.
-  // Two immediate Escape events can both reach the exiting atlas.
+  // The collection exits before its parent dialog regains the dismissal layer.
+  // Two immediate Escape events can both reach the exiting collection.
   const controls = page.getByRole('dialog', { name: 'City controls' });
   await expect(controls).toBeVisible();
   await controls.getByRole('button', { name: 'Close', exact: true }).click();

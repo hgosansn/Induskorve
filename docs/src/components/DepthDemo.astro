@@ -1,0 +1,66 @@
+---
+import Sprite from './Sprite.astro';
+import Tree from './Tree.astro';
+---
+
+<figure class="demo" data-depth>
+  <svg
+    viewBox="0 0 600 270"
+    role="img"
+    aria-label="A pedestrian moves diagonally past a lamppost and a tree. The object nearer the viewer covers the one behind it."
+  >
+    <rect width="600" height="270" fill="#e1dcff" />
+    <path d="M24 144 274 19 576 170 326 295Z" fill="#a2c964" />
+    <path d="M24 134 274 9 576 160 326 285Z" fill="#b4e17c" />
+    <path d="M99 97 198 47 500 198 401 247Z" fill="#f3f1e4" />
+    <path
+      d="M149 72 451 223"
+      stroke="#b09b86"
+      stroke-width="3"
+      stroke-dasharray="7 7"
+    />
+    <g data-stage>
+      <g data-y="125">
+        <Sprite pack="roads" name="light-curved" x={294} y={125} size={44} />
+      </g>
+      <g data-y="163">
+        <Tree x={313} y={163} size={2.9} />
+      </g>
+      <g data-walker transform="translate(246 120)">
+        <ellipse rx="23" ry="7" fill="#23225d" opacity=".2" />
+        <Sprite
+          pack="mini-characters"
+          name="character-worker"
+          x={0}
+          y={0}
+          size={76}
+        />
+      </g>
+    </g>
+  </svg>
+  <div class="controls">
+    <label for="walk">Walk along the path</label>
+    <input type="range" id="walk" min="0" max="100" value="32" />
+    <output for="walk">Walker → Lamp → Tree</output>
+  </div>
+</figure>
+<script>
+  const figure = document.querySelector('[data-depth]')!;
+  const slider = figure.querySelector('input')!;
+  const stage = figure.querySelector('[data-stage]')!;
+  const walker = stage.querySelector('[data-walker]')!;
+  const still = [...stage.querySelectorAll<SVGGElement>('[data-y]')];
+  function walk() {
+    const x = 150 + slider.valueAsNumber * 3,
+      y = x / 2 - 3;
+    walker.setAttribute('transform', `translate(${x} ${y})`);
+    const next = still.find((item) => Number(item.dataset.y) >= y) ?? null;
+    if (walker.nextElementSibling !== next) stage.insertBefore(walker, next);
+    const order = [...stage.children].map((node) =>
+      node === walker ? 'Walker' : node === still[0] ? 'Lamp' : 'Tree',
+    );
+    figure.querySelector('output')!.value = order.join(' → ');
+  }
+  slider.addEventListener('input', walk);
+  walk();
+</script>

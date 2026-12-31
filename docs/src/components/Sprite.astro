@@ -1,0 +1,34 @@
+---
+import frames from '../../../src/rendering/assets/kenney/frames.json';
+import commercial from '../../../src/rendering/assets/kenney/commercial.webp';
+import industrial from '../../../src/rendering/assets/kenney/industrial.webp';
+import roads from '../../../src/rendering/assets/kenney/roads.webp';
+import people from '../../../src/rendering/assets/kenney/mini-characters.webp';
+
+const packs = { commercial, industrial, roads, 'mini-characters': people };
+type Pack = keyof typeof packs;
+interface Props {
+  pack: Pack;
+  name: string;
+  x: number;
+  y: number;
+  size: number;
+}
+const { pack, name, x, y, size } = Astro.props;
+const atlas = packs[pack];
+const frame = (
+  frames[pack] as Record<string, (typeof frames.commercial)['building-a']>
+)[name];
+const scale = size / frame.ppm;
+---
+
+<svg
+  x={x - (frame.w * scale) / 2}
+  y={y - frame.anchor * scale}
+  width={frame.w * scale}
+  height={frame.h * scale}
+  viewBox={[frame.left, frame.top, frame.w, frame.h].join(' ')}
+  overflow="hidden"
+>
+  <image href={atlas.src} width={atlas.width} height={atlas.height} />
+</svg>

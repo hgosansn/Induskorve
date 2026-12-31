@@ -13,7 +13,7 @@ function LiveSession({
   configuration,
   manager,
 }: {
-  configuration: LiveAppConfiguration;
+  configuration: Extract<LiveAppConfiguration, { auth: 'oidc' }>;
   manager: UserManager;
 }) {
   const auth = useAuth(),
@@ -83,6 +83,39 @@ export function LiveApplication({
 }: {
   configuration: LiveAppConfiguration;
 }) {
+  return configuration.auth === 'name' ? (
+    <GuestCity uri={configuration.uri} database={configuration.database} />
+  ) : (
+    <AuthenticatedCity configuration={configuration} />
+  );
+}
+
+function GuestCity({ uri, database }: { uri: string; database: string }) {
+  const controller = useMemo(
+    () =>
+      createLiveCityStore({
+        uri,
+        database,
+        guestStorage: localStorage,
+        storage: sessionStorage,
+        signedIn: false,
+        async signIn() {},
+        async signOut() {},
+      }),
+    [uri, database],
+  );
+  useEffect(() => {
+    void controller.start();
+    return () => controller.dispose();
+  }, [controller]);
+  return <CityExperience store={controller.store} />;
+}
+
+function AuthenticatedCity({
+  configuration,
+}: {
+  configuration: Extract<LiveAppConfiguration, { auth: 'oidc' }>;
+}) {
   const manager = useMemo(() => {
     const redirect = cityRedirectUri(
       import.meta.env.BASE_URL,
@@ -118,7 +151,7 @@ export function LiveApplication({
   );
 }
 function LiveAuthenticationGate(props: {
-  configuration: LiveAppConfiguration;
+  configuration: Extract<LiveAppConfiguration, { auth: 'oidc' }>;
   manager: UserManager;
 }) {
   const auth = useAuth();

@@ -78,6 +78,6 @@ Action allowances are reserved server-owned state, not an enabled rule for the f
 
 Shared catalogs/IDs, strict bigint command validation, pure authority planners, real transactional reducers, owner-filtered views, server scheduling, generated SDK bindings, authenticated client wiring, lossless renderer adaptation and reconnect receipt reconciliation are implemented. Two real SDK clients and browser sessions were verified against isolated SpacetimeDB 2.13.0 databases. Browser saves remain separate.
 
-Hosted project configuration and actual external SpacetimeAuth round-trip verification are pending. Media moderation/upload, rate limits, retention and spatial subscription scaling are not implemented. See [live setup and verification](spacetimedb.md).
+The Pages build uses anonymous identities with public names. Optional SpacetimeAuth still needs external round-trip verification. Media moderation/upload, rate limits, retention and spatial subscription scaling are not implemented. See [live setup and verification](spacetimedb.md).
 
 Official references checked: [atomic reducers](https://spacetimedb.com/docs/intro/key-architecture/), [caller context](https://spacetimedb.com/docs/functions/reducers/reducer-context/), [constraints](https://spacetimedb.com/docs/tables/constraints/), [lifecycle](https://spacetimedb.com/docs/functions/reducers/lifecycle/) and [error handling](https://spacetimedb.com/docs/functions/reducers/error-handling/). SDK type declarations remain the source of truth for this installed version.

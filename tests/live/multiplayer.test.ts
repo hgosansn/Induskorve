@@ -9,6 +9,7 @@ if (!['127.0.0.1', 'localhost'].includes(new URL(uri).hostname))
   throw Error('Live tests may only mutate an isolated loopback database.');
 const connections: DbConnection[] = [];
 const queries = [
+  'active_sessions',
   'world',
   'citizen',
   'building',
@@ -214,8 +215,10 @@ describe('real SpacetimeDB server', () => {
       stored + contributed + w.shippedMetal,
     );
     const extra = await connect(a.token);
+    await wait(() => b.conn.db.activeSessions.id.find(0)?.total === 3n);
     const identity = a.conn.identity!;
     a.conn.disconnect();
+    await wait(() => b.conn.db.activeSessions.id.find(0)?.total === 2n);
     await wait(
       () => extra.conn.db.presence.identity.find(identity)?.online === true,
     );

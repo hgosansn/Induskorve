@@ -12,7 +12,7 @@ export function obscuresFocus(b: RenderBuilding, focus: RenderBuilding | null) {
       left: x - 27,
       right: x + 27,
       bottom: y + 13.5,
-      top: y - 13.5 - Math.max(building.h, roofHeight(building)),
+      top: y - 13.5 - roofHeight(building),
     };
   };
   const a = bounds(b),

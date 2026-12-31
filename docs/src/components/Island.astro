@@ -1,0 +1,146 @@
+---
+import Sprite from './Sprite.astro';
+import Tree from './Tree.astro';
+import { iso } from '../../../src/rendering/canvas/geometry';
+// Positions use the game's projection. The notes show a compact five-tile district.
+const blocks = [
+  [-2, -2, 'industrial', 'building-c', 60],
+  [-1, -2, 'commercial', 'building-skyscraper-b', 51],
+  [-2, -1, 'commercial', 'building-f', 60],
+  [-1, -1, 'commercial', 'building-a', 56],
+  [1, -2, 'industrial', 'building-k', 65],
+  [2, -2, 'industrial', 'building-p', 58],
+  [1, -1, 'industrial', 'building-b', 63],
+  [2, -1, 'industrial', 'building-e', 57],
+  [-2, 1, 'commercial', 'building-g', 56],
+  [-1, 1, 'commercial', 'building-d', 54],
+  [1, 1, 'commercial', 'building-h', 56],
+  [2, 1, 'commercial', 'building-k', 54],
+] as const;
+const objects = blocks.map(([i, j, pack, name, size]) => ({
+  x: (i - j) * 54,
+  y: (i + j) * 27,
+  pack,
+  name,
+  size,
+}));
+const plants = [
+  [-218, 5, 1.3],
+  [-176, 22, 1],
+  [-184, 46, 1.4],
+  [-158, 54, 0.85],
+  [-100, 83, 1.15],
+  [-76, 70, 1.3],
+  [-48, 96, 0.9],
+  [30, 91, 1.15],
+  [83, 87, 0.8],
+  [100, 65, 1.4],
+  [2, 114, 1.3],
+  [24, 104, 0.82],
+  [152, 51, 1.2],
+  [225, 12, 1.15],
+  [137, -58, 1.15],
+  [-138, -53, 1.15],
+  [-29, -79, 1],
+];
+const props = [
+  ...objects,
+  ...plants.map(([x, y, size]) => ({
+    x,
+    y,
+    size,
+    name: 'tree',
+    pack: 'roads' as const,
+  })),
+  ...[
+    [-110, -8],
+    [27, 3],
+    [84, -20],
+    [-27, 2],
+    [110, 32],
+  ].map(([x, y]) => ({
+    x,
+    y,
+    size: 17,
+    name: 'light-curved',
+    pack: 'roads' as const,
+  })),
+  ...(
+    [
+      [-26, 30, 'character-worker'],
+      [64, -9, 'character-female-a'],
+      [-69, 16, 'character-male-f'],
+    ] as const
+  ).map(([x, y, name]) => ({
+    x,
+    y,
+    name,
+    size: 18,
+    pack: 'mini-characters' as const,
+  })),
+].sort((a, b) => a.y - b.y);
+---
+
+<svg
+  viewBox="-315 -270 630 460"
+  class="island"
+  role="img"
+  aria-label="An isometric island with a tower, homes, workshops and tree-lined streets around a crossroads"
+>
+  {Array.from({ length: 42 }, (_, i) => (
+    <path
+      d={`M${((i * 143) % 603) - 300} ${((i * 71) % 385) - 202} h${10 + (i % 6) * 4}`}
+      stroke="white"
+      opacity=".72"
+      stroke-linecap="round"
+      stroke-width="4"
+    />
+  ))}
+  <g fill="#fff" opacity=".94">
+    <path d="M-253-142a13 13 0 0 1 14-14 22 22 0 0 1 43-4 16 16 0 0 1 21 17q0 5-6 5h-66q-6 0-6-4" />
+    <path d="M132-186a13 13 0 0 1 14-14 22 22 0 0 1 43-4 16 16 0 0 1 21 17q0 5-6 5h-66q-6 0-6-4" />
+  </g>
+  <path
+    d="M-281 16 0-125 281 16 0 157Z"
+    fill="#60c5de"
+    opacity=".42"
+    stroke="#fff"
+    stroke-width="6"
+    stroke-linejoin="round"
+  />
+  <path d="M-270 0 0 135 270 0v14L0 149l-270-135Z" fill="#ffd98b" />
+  <path d="M0 135 270 0v14L0 149Z" fill="#edb866" />
+  <path d="M-270 0 0 135 270 0v5L0 140l-270-135Z" fill="#76bf57" />
+  <path d="M-270 0 0-135 270 0 0 135Z" fill="#a5da6a" />
+  {objects.map(({ x, y }) => (
+    <path
+      transform={`translate(${x} ${y})`}
+      d="M-53 0 0-26.5 53 0 0 26.5Z"
+      fill="#d9e3ea"
+    />
+  ))}
+  {[-2, -1, 0, 1, 2].map((n) => {
+    const [x, y] = iso(n * 2, 0);
+    return (
+      <>
+        <Sprite
+          pack="roads"
+          name={n === 0 ? 'road-crossroad-path' : 'road-straight-0'}
+          x={x}
+          y={y}
+          size={77}
+        />
+        {n !== 0 && (
+          <Sprite pack="roads" name="road-straight-1" x={-x} y={y} size={77} />
+        )}
+      </>
+    );
+  })}
+  {props.map(({ x, y, size, name, pack }) =>
+    name === 'tree' ? (
+      <Tree {x} {y} {size} />
+    ) : (
+      <Sprite {pack} {name} {x} {y} {size} />
+    ),
+  )}
+</svg>

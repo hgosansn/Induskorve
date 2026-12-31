@@ -1,9 +1,13 @@
 import { z } from 'zod';
 import { liveConfigurationSchema } from './contracts';
-export const liveAppConfigurationSchema = liveConfigurationSchema.extend({
-  clientId: z.string().min(1),
-  redirectUri: z.url().optional(),
-});
+export const liveAppConfigurationSchema = z.discriminatedUnion('auth', [
+  liveConfigurationSchema.extend({ auth: z.literal('name') }),
+  liveConfigurationSchema.extend({
+    auth: z.literal('oidc'),
+    clientId: z.string().min(1),
+    redirectUri: z.url().optional(),
+  }),
+]);
 export type LiveAppConfiguration = z.infer<typeof liveAppConfigurationSchema>;
 /** Relative Vite bases must resolve against the page path, including Pages subdirectories. */
 export function cityRedirectUri(base: string, page: string, explicit?: string) {
@@ -22,6 +26,7 @@ export function readCityConfiguration(
   if (env.VITE_CITY_MODE !== 'live')
     throw Error('Set VITE_CITY_MODE to local or live.');
   const parsed = liveAppConfigurationSchema.safeParse({
+    auth: env.VITE_CITY_AUTH ?? 'oidc',
     uri: env.VITE_SPACETIMEDB_URI,
     database: env.VITE_SPACETIMEDB_DATABASE,
     clientId: env.VITE_SPACETIMEAUTH_CLIENT_ID,
@@ -29,7 +34,7 @@ export function readCityConfiguration(
   });
   if (!parsed.success)
     throw Error(
-      'Live city configuration is incomplete. Set the server URL, database name and public SpacetimeAuth client ID.',
+      'Live city configuration is incomplete. Set a server URL, database and either name mode or a public SpacetimeAuth client ID.',
     );
   return { mode: 'live', configuration: parsed.data };
 }

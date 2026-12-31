@@ -1,6 +1,7 @@
 import {
   draftSchema,
   defaultDraft,
+  framedTower,
   type BuildingDraft,
   type BuildingModule,
 } from './model';
@@ -127,18 +128,24 @@ export function createFoundingWorld(): WorldSnapshot {
         : building.type === 'skyscraper'
           ? 72 + appearance.seed * 13
           : 36 + appearance.seed * 35;
+    // Give the central tower a framed sign in newly founded cities only.
+    const landmark =
+      building.type === 'skyscraper' && building.x === 2 && building.y === 2;
+    if (landmark) appearance.seed = framedTower.seed;
     appearance.design = {
       shape:
         building.type === 'shop'
           ? 'block'
           : building.type === 'skyscraper'
-            ? 'tower'
+            ? landmark
+              ? framedTower.shape
+              : 'tower'
             : appearance.seed < 0.5
               ? 'block'
               : 'stepped',
       stacks: false,
       balcony: true,
-      display: building.type === 'skyscraper' ? 'animated' : 'none',
+      display: landmark ? 'animated' : 'none',
     };
   }
   world.buildings.push({ id: 0, x: 0, y: 0, type: 'power', on: true });

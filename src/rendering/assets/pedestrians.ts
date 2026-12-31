@@ -1,21 +1,12 @@
-import atlasUrl from './pedestrians/faceless-atlas.webp';
-import passingUrl from './pedestrians/passing-atlas.webp';
 import type { PedestrianAppearance } from '../canvas/pedestrians';
 import type { Walker } from '../canvas/view-model';
+import { sheet } from './kenney';
+import frames from './kenney/frames.json';
 
-let atlas: HTMLImageElement | undefined;
-let passingAtlas: HTMLImageElement | undefined;
-let loading = false;
-const columns: PedestrianAppearance['kind'][] = [
-  'backpack',
-  'toolcase',
-  'coveralls',
-  'long-coat',
-  'hood',
-  'hardhat',
-];
+export const characters = Object.keys(
+  frames['mini-characters'],
+) as (keyof (typeof frames)['mini-characters'])[];
 
-/** One shared decoded atlas, not a separate image/cache for every citizen. */
 export function paintDetailedPedestrian(
   ctx: CanvasRenderingContext2D,
   walker: Walker,
@@ -23,46 +14,27 @@ export function paintDetailedPedestrian(
   time: number,
   facing: number,
 ) {
-  if (!atlas && !loading && typeof Image !== 'undefined') {
-    loading = true;
-    const image = new Image();
-    image.src = atlasUrl;
-    const passing = new Image();
-    passing.src = passingUrl;
-    void Promise.all([image.decode(), passing.decode()])
-      .then(() => {
-        atlas = image;
-        passingAtlas = passing;
-        window.dispatchEvent(new Event('induskorve:asset-ready'));
-      })
-      .catch(() => {
-        loading = false;
-      });
-  }
-  if (!atlas || !passingAtlas) return false;
-  const moving =
-    walker.moving === true && !walker.held && (walker.wait ?? 0) <= 0;
-  // Two additional passing poses bridge each stride through a neutral stance.
-  // Six changes per second: a one-second cycle, independent of ground speed.
-  const cycle = [1, 3, 0, 2, 4, 0];
+  const image = sheet('mini-characters');
+  if (!image) return false;
+  const f = frames['mini-characters'][appearance.kind];
+  const moving = walker.moving && !walker.held && (walker.wait ?? 0) <= 0;
   const row = moving
-    ? cycle[Math.floor(time * 6 + (appearance.seed % 6)) % cycle.length]!
+    ? 1 + (Math.floor(time * appearance.cadence + (appearance.seed % 8)) % 8)
     : 0;
-  const scale = appearance.height / 176;
+  const scale = appearance.height / (f.ppm * Math.sqrt(0.75));
   ctx.save();
-  ctx.scale(facing, 1);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  // Kenney characters face lower left in the baked view.
+  ctx.scale(-facing, 1);
   ctx.drawImage(
-    row >= 3 ? passingAtlas : atlas,
-    columns.indexOf(appearance.kind) * 128,
-    (row >= 3 ? row - 3 : row) * 192,
-    128,
-    192,
-    -64 * scale,
-    -184 * scale,
-    128 * scale,
-    192 * scale,
+    image,
+    f.left,
+    row * f.h,
+    f.w,
+    f.h,
+    (-f.w * scale) / 2,
+    -f.anchor * scale,
+    f.w * scale,
+    f.h * scale,
   );
   ctx.restore();
   return true;

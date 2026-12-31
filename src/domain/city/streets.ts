@@ -122,7 +122,7 @@ export function buildStreets(
     }
   }
   // Flat access paths stay outside equipment footprints. The front stopping bay
-  // lies in the reserved door approach, ahead of loading cranes and cargo.
+  // lies in the reserved door approach, in front of the building.
   const ring = [
     [0.04, 0.04],
     [0.5, 0.04],
@@ -131,7 +131,7 @@ export function buildStreets(
     [0.96, 0.96],
     [0.5, 0.96],
     [0.04, 0.96],
-    [0.04, 0.7],
+    [0.04, 0.89],
     [0.04, 0.5],
   ];
   const plotSides = [1, 3, 5, 8];
@@ -142,7 +142,7 @@ export function buildStreets(
     ring.forEach((_, i) =>
       connect(`${key}:p${i}`, `${key}:p${(i + 1) % ring.length}`, 'plot'),
     );
-    add(`${key}:stop`, b.x + 0.45, b.y + 0.7, {
+    add(`${key}:stop`, b.x + 0.45, b.y + 0.89, {
       plotId: b.id,
       owner: b.creatorId,
       stop: true,

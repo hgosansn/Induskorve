@@ -3,7 +3,8 @@ import { mkdir } from 'node:fs/promises';
 
 await mkdir('docs/images', { recursive: true });
 const browser = await chromium.launch({
-  channel: process.env.E2E_CHANNEL || 'msedge',
+  channel: process.env.E2E_CHANNEL,
+  executablePath: process.env.CHROMIUM_PATH,
 });
 try {
   const page = await browser.newPage({
@@ -17,18 +18,18 @@ try {
   await page.waitForLoadState('networkidle');
   await page.mouse.move(15, 970);
   await page.screenshot({
-    path: 'docs/images/city-nocturne.jpg',
+    path: 'docs/images/city-island.jpg',
     type: 'jpeg',
-    quality: 85,
+    quality: 92,
   });
   await page.mouse.move(850, 650);
-  await page.mouse.wheel(0, -460);
+  await page.mouse.wheel(0, -685);
   await page.mouse.move(15, 970);
   await page.waitForTimeout(250);
   await page.screenshot({
     path: 'docs/images/streets-and-screens.jpg',
     type: 'jpeg',
-    quality: 85,
+    quality: 92,
   });
   await page
     .getByRole('button', { name: 'City projects', exact: true })
@@ -36,7 +37,7 @@ try {
   await page.screenshot({
     path: 'docs/images/city-projects.jpg',
     type: 'jpeg',
-    quality: 85,
+    quality: 92,
   });
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('Captured three real prototype screenshots. No page errors.');

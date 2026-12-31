@@ -30,6 +30,9 @@ export interface CityState {
   connectionStatus: ConnectionStatus;
   pending: boolean;
   signedIn: boolean;
+  nameOnly?: boolean;
+  guestTemporary?: boolean;
+  activeSessions?: number;
   joinPrompt: boolean;
   liveRevision?: string;
   suggestedName?: string;
@@ -174,7 +177,7 @@ export function createCityStore(repository: CityRepository) {
         set({ selectedPedestrian: key, selectedId: null, guideOpen: false });
       },
       tool: 'inspect',
-      layer: 'all',
+      layer: 'off',
       grid: false,
       warning: loaded.warning ?? null,
       join(name) {

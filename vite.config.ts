@@ -1,23 +1,25 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
+import sirv from 'sirv';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'engineering-notes',
+      configureServer(server) {
+        // Serve the same static pages and search index used on Pages.
+        server.middlewares.use('/docs', sirv('dist/docs', { dev: true }));
+      },
+    },
     tailwindcss(),
     {
-      name: 'exclude-development-playtest',
+      name: 'exclude-development-files',
       apply: 'build',
       generateBundle(_options, bundle) {
         for (const output of Object.values(bundle)) {
-          if (
-            ['playtest.html', 'mesh-pilot.html', 'parts-batch.html'].includes(
-              output.fileName,
-            )
-          )
-            this.error('The development playtest must not be shipped.');
           if (output.type !== 'chunk') continue;
           if (
             Object.keys(output.modules).some((id) =>
@@ -26,13 +28,13 @@ export default defineConfig({
           )
             this.error('Live test harness imported into the product.');
           const leaked = Object.keys(output.modules).find((id) =>
-            /\/(features\/(playtest|mesh-pilot)\/|application\/playtest-store\.ts|domain\/city\/playtest\.ts|rendering\/canvas\/playtest-projection\.ts)/.test(
+            /\/(archive|art\/kenney|node_modules\/three)\//.test(
               id.replaceAll('\\', '/'),
             ),
           );
           if (leaked)
             this.error(
-              `Development playtest imported into the product: ${leaked}`,
+              `Offline asset sources imported into the product: ${leaked}`,
             );
         }
       },

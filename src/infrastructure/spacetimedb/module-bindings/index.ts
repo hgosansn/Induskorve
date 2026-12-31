@@ -40,6 +40,7 @@ import UpdatePresenceReducer from "./update_presence_reducer";
 // Import all procedure arg schemas
 
 // Import all table schema definitions
+import ActiveSessionsRow from "./active_sessions_table";
 import BillboardAssetRow from "./billboard_asset_table";
 import BuildingRow from "./building_table";
 import BuildingAppearanceRow from "./building_appearance_table";
@@ -63,6 +64,17 @@ import WorldEventRow from "./world_event_table";
 
 /** The schema information for all tables in this module. This is defined the same was as the tables would have been defined in the server. */
 const tablesSchema = __schema({
+  activeSessions: __table({
+    name: 'active_sessions',
+    indexes: [
+      { accessor: 'id', name: 'active_sessions_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'active_sessions_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, ActiveSessionsRow),
   billboardAsset: __table({
     name: 'billboard_asset',
     indexes: [

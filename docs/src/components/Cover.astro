@@ -1,0 +1,123 @@
+---
+import Sprite from './Sprite.astro';
+import Tree from './Tree.astro';
+const { slug } = Astro.props;
+---
+
+<svg viewBox="0 0 360 152" aria-hidden="true" class="cover">
+  {slug === 'render-window' ? (
+    <>
+      <path fill="#96d875" d="M27 91 173 18 333 98 187 171Z" />
+      <path
+        fill="#758296"
+        stroke="#bcc9d5"
+        stroke-width="5"
+        d="M85 62 234 136 193 157 45 83Z"
+      />
+      <path
+        stroke="white"
+        stroke-width="2"
+        stroke-dasharray="9 7"
+        d="M65 72 214 147"
+      />
+      <Sprite pack="commercial" name="building-f" x={151} y={78} size={39} />
+      <Sprite pack="commercial" name="building-i" x={204} y={91} size={43} />
+      <Tree x={245} y={90} size={1.3} />
+      <Tree x={88} y={94} size={1.1} />
+      <rect
+        x={59}
+        y={14}
+        width={242}
+        height={124}
+        stroke="#3877d8"
+        stroke-dasharray="6 4"
+        stroke-width="2"
+        fill="none"
+        rx={8}
+      />
+      <rect
+        x={96}
+        y={33}
+        width={168}
+        height={86}
+        stroke="#fff"
+        stroke-width="4"
+        fill="none"
+        rx={6}
+      />
+      <path
+        stroke="#284ddb"
+        d="M96 48V33h15m138 0h15v15m0 56v15h-15m-138 0H96v-15"
+        stroke-width="4"
+        stroke-linecap="round"
+        fill="none"
+      />
+    </>
+  ) : slug === 'depth-order' ? (
+    <>
+      <path d="M53 98 173 38 308 105 188 165Z" fill="#bb9fea" />
+      <path d="M53 89 173 29 308 96 188 156Z" fill="#b0db76" />
+      <Sprite pack="roads" name="light-curved" x={178} y={85} size={28} />
+      <Tree x={166} y={114} size={2.25} />
+      <Tree x={108} y={86} size={1.25} />
+      <Sprite
+        pack="mini-characters"
+        name="character-worker"
+        x={217}
+        y={112}
+        size={65}
+      />
+      <path
+        d="m89 65 139 70m-33-97 83 42"
+        stroke="white"
+        stroke-width="2"
+        stroke-dasharray="4 5"
+      />
+    </>
+  ) : (
+    <>
+      <Sprite
+        pack="roads"
+        name="road-crossroad-path"
+        x={180}
+        y={83}
+        size={178}
+      />
+      <path
+        d="M82 89 174 43 257 85 206 111"
+        fill="none"
+        stroke="#f8ffff"
+        stroke-width="9"
+      />
+      <path
+        d="M82 89 174 43 257 85 206 111"
+        fill="none"
+        stroke="#078478"
+        stroke-width="4"
+      />
+      {[
+        [82, 89],
+        [174, 43],
+        [257, 85],
+        [206, 111],
+      ].map(([x, y]) => (
+        <circle
+          cx={x}
+          cy={y}
+          r={7}
+          stroke="#078478"
+          stroke-width="4"
+          fill="white"
+        />
+      ))}
+      <Sprite
+        pack="mini-characters"
+        name="character-female-b"
+        x={82}
+        y={82}
+        size={45}
+      />
+      <Tree x={279} y={61} size={1.35} />
+    </>
+  )}
+</svg>

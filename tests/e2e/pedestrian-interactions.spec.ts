@@ -1,3 +1,4 @@
+import { homeZoom } from '../../src/rendering/canvas/geometry';
 import { expect, test, type Page } from '@playwright/test';
 
 async function findSelf(page: Page) {
@@ -32,7 +33,7 @@ test('own pedestrian can be hovered, moved and safely cancelled without changing
   await page.reload();
   const cityCanvas = page.locator('main > canvas');
   const initialBox = (await cityCanvas.boundingBox())!;
-  const zoom = Math.min(initialBox.width / 1100, initialBox.height / 750) * 1.1;
+  const zoom = homeZoom(initialBox.width, initialBox.height);
   await page.mouse.move(
     initialBox.width * 0.53,
     initialBox.height * 0.53 + 40.5 * zoom,

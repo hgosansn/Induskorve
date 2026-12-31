@@ -67,8 +67,8 @@ export function PlacementForecast({ store }: { store: CityStore }) {
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        Construction is free in this pilot. Click revealed ground to place.
-        Escape or right-click cancels.
+        Choose an empty green plot to build for free. Press Escape or
+        right-click to cancel.
       </p>
       <Button
         size="sm"

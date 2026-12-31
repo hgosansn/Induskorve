@@ -22,13 +22,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm run build
+      - run: npm run build:live
         env:
-          VITE_CITY_MODE: ${{ vars.VITE_CITY_MODE || 'local' }}
-          VITE_SPACETIMEDB_URI: ${{ vars.VITE_SPACETIMEDB_URI }}
-          VITE_SPACETIMEDB_DATABASE: ${{ vars.VITE_SPACETIMEDB_DATABASE }}
-          VITE_SPACETIMEAUTH_CLIENT_ID: ${{ vars.VITE_SPACETIMEAUTH_CLIENT_ID }}
-          VITE_SPACETIMEAUTH_REDIRECT_URI: ${{ vars.VITE_SPACETIMEAUTH_REDIRECT_URI }}
+          DOCS_BASE: /${{ github.event.repository.name }}/docs/
+      - name: Verify the shared city module before deploying
+        run: node --env-file=.env.live tools/check-live.mjs
       - uses: actions/configure-pages@v5
         with:
           enablement: true

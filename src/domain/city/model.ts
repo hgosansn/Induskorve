@@ -72,6 +72,9 @@ export const draftSchema = z
     'Module does not fit this building',
   );
 export type BuildingDraft = z.infer<typeof draftSchema>;
+// The third skyscraper in the catalog has a recessed sign (model E).
+export const framedTower = { shape: 'stepped', seed: 0.000001 } as const;
+
 export const defaultDraft: BuildingDraft = {
   kind: 'factory',
   height: 48,

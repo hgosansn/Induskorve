@@ -17,6 +17,12 @@ export const ActionAllowance = __t.object("ActionAllowance", {
 });
 export type ActionAllowance = __Infer<typeof ActionAllowance>;
 
+export const ActiveSessions = __t.object("ActiveSessions", {
+  id: __t.u32(),
+  total: __t.u64(),
+});
+export type ActiveSessions = __Infer<typeof ActiveSessions>;
+
 export const BillboardAsset = __t.object("BillboardAsset", {
   id: __t.u64(),
   owner: __t.identity(),

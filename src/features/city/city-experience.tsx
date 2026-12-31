@@ -23,7 +23,19 @@ import type { NetworkLayer } from '../../domain/city/model';
 import type { CityScene } from '../../rendering/canvas/scene';
 import { CityCanvas } from './city-canvas';
 import { BuildingWorkshop } from './building-workshop';
-import { DesignAtlas } from './design-atlas';
+import {
+  BookOpen,
+  ClipboardList,
+  SlidersHorizontal,
+  Minus,
+  Plus,
+  LocateFixed,
+  Layers,
+  CloudRain,
+  Grid2X2,
+  Blocks,
+} from 'lucide-react';
+import { CityBrand } from './city-brand';
 import { PedestrianInspector } from './pedestrian-inspector';
 import { CityGuide } from './city-guide';
 import { PlacementForecast } from './placement-forecast';
@@ -45,6 +57,8 @@ export function CityExperience({ store }: { store: CityStore }) {
     guideOpen = store((s) => s.guideOpen),
     mode = store((s) => s.mode),
     signedIn = store((s) => s.signedIn),
+    nameOnly = store((s) => s.nameOnly),
+    activeSessions = store((s) => s.activeSessions),
     connectionStatus = store((s) => s.connectionStatus),
     pending = store((s) => s.pending),
     joinPrompt = store((s) => s.joinPrompt);
@@ -71,8 +85,8 @@ export function CityExperience({ store }: { store: CityStore }) {
     scene.current = value;
   }, []);
   const [joinOpenLocal, setJoinOpenLocal] = useState(false);
-  const [pixelStyle, setPixelStyle] = useState(true);
-  const [rain, setRain] = useState(true);
+  const [pixelStyle, setPixelStyle] = useState(false);
+  const [rain, setRain] = useState(false);
   const joinOpen = joinOpenLocal || joinPrompt;
   const setJoinOpen = (open: boolean) => {
     setJoinOpenLocal(open);
@@ -99,25 +113,39 @@ export function CityExperience({ store }: { store: CityStore }) {
           ref={header}
           className="absolute inset-x-4 top-5 flex flex-wrap items-center justify-between gap-3 sm:inset-x-9"
         >
-          <div>
-            <h1 className="text-lg font-black tracking-tight">INDUSKORVE</h1>
-            <p className="text-xs text-muted-foreground">
-              The founding district ·{' '}
-              {mode === 'live'
-                ? connectionStatus === 'ready'
-                  ? 'shared city'
-                  : connectionStatus
-                : 'local city'}
-            </p>
+          <div className="city-identity">
+            <CityBrand
+              sessions={activeSessions}
+              connected={connectionStatus === 'ready'}
+              status={
+                mode === 'live'
+                  ? connectionStatus === 'ready'
+                    ? 'Shared city'
+                    : connectionStatus
+                  : 'Local city'
+              }
+            />
+            <a
+              className="docs-link"
+              href="./docs/"
+              target="_blank"
+              rel="noopener"
+              title="Engineering notes (opens in a new tab)"
+            >
+              <BookOpen aria-hidden="true" />
+              Docs
+            </a>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="city-actions flex items-center gap-3">
             <Button
               variant="outline"
+              className="projects-action"
               aria-expanded={guideOpen}
               onClick={() =>
                 store.getState().setGuideOpen(!store.getState().guideOpen)
               }
             >
+              <ClipboardList />
               {citizen ? 'Contribute' : 'City projects'}
             </Button>
             {citizen ? (
@@ -130,15 +158,15 @@ export function CityExperience({ store }: { store: CityStore }) {
               <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
                 <DialogTrigger asChild>
                   <Button
-                    variant="outline"
+                    className="join-action"
                     disabled={
                       pending ||
                       (mode === 'live' &&
-                        signedIn &&
+                        (signedIn || nameOnly) &&
                         connectionStatus !== 'ready')
                     }
                     onClick={(event) => {
-                      if (mode === 'live' && !signedIn) {
+                      if (mode === 'live' && !nameOnly && !signedIn) {
                         event.preventDefault();
                         void store
                           .getState()
@@ -151,7 +179,8 @@ export function CityExperience({ store }: { store: CityStore }) {
                       }
                     }}
                   >
-                    Join city ↗
+                    <span aria-hidden="true" className="worker-portrait" />
+                    Join city
                   </Button>
                 </DialogTrigger>
                 {joinOpen && (
@@ -163,7 +192,10 @@ export function CityExperience({ store }: { store: CityStore }) {
             )}
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="outline">City</Button>
+                <Button className="city-action" variant="outline">
+                  <SlidersHorizontal />
+                  City
+                </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -172,19 +204,20 @@ export function CityExperience({ store }: { store: CityStore }) {
                     {world.buildings.length} structures ·{' '}
                     {world.citizens.length}{' '}
                     {mode === 'live' ? 'citizens' : 'local citizens'} · 24
-                    ambient walkers.
+                    ambient walkers.{' '}
                     {mode === 'live'
                       ? 'Saved to the shared city. Production advances every 10 seconds, including while you are away.'
                       : 'Saved in this browser. Local production runs every 10 seconds while joined and visible.'}{' '}
-                    Raw feedstock is unlimited in this pilot.
+                    Feedstock is unlimited.
                   </DialogDescription>
                 </DialogHeader>
-                <p className="border-t border-border pt-3 font-mono text-xs">
+                <p className="rounded-xl bg-muted p-3 text-sm font-bold text-primary">
                   Cycle {world.economy?.cycle ?? 0} ·{' '}
                   {world.economy?.shippedMetal ?? 0} metal dispatched
                 </p>
                 <ToggleGroup
                   type="single"
+                  className="network-picker"
                   value={layer}
                   onValueChange={(v) => {
                     if (v) store.getState().setLayer(v as NetworkLayer);
@@ -202,8 +235,8 @@ export function CityExperience({ store }: { store: CityStore }) {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <DesignAtlas />
-                <div className="flex gap-2">
+                <BuildingWorkshop store={store} browse />
+                <div className="view-options">
                   <Button
                     variant="outline"
                     aria-pressed={pixelStyle}
@@ -212,6 +245,7 @@ export function CityExperience({ store }: { store: CityStore }) {
                       scene.current?.atmosphere(!pixelStyle, rain);
                     }}
                   >
+                    <Blocks />
                     Pixel style
                   </Button>
                   <Button
@@ -222,33 +256,33 @@ export function CityExperience({ store }: { store: CityStore }) {
                       scene.current?.atmosphere(pixelStyle, !rain);
                     }}
                   >
+                    <CloudRain />
                     Rain
                   </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     onClick={() => scene.current?.zoom(-1)}
                   >
-                    Zoom out
+                    <Minus /> Zoom out
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => scene.current?.home()}
                   >
-                    Reset camera
+                    <LocateFixed /> Reset camera
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => scene.current?.zoom(1)}
                   >
-                    Zoom in
+                    <Plus /> Zoom in
                   </Button>
                   <Button
                     variant="outline"
                     aria-pressed={grid}
                     onClick={() => store.getState().toggleGrid()}
                   >
+                    <Grid2X2 />
                     Grid
                   </Button>
                 </div>
@@ -271,7 +305,7 @@ export function CityExperience({ store }: { store: CityStore }) {
                 )}
                 {mode === 'live' && signedIn && (
                   <Button
-                    variant="outline"
+                    className="join-action"
                     disabled={pending}
                     onClick={() => {
                       void store
@@ -318,6 +352,55 @@ export function CityExperience({ store }: { store: CityStore }) {
             </div>
           )}
         </header>
+        <nav className="map-tools" aria-label="Map controls">
+          <div>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Zoom in"
+              onClick={() => scene.current?.zoom(1)}
+            >
+              <Plus />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Zoom out"
+              onClick={() => scene.current?.zoom(-1)}
+            >
+              <Minus />
+            </Button>
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Recenter city"
+            title="Recenter city"
+            onClick={() => scene.current?.home()}
+          >
+            <LocateFixed />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Show networks"
+            title="Show networks"
+            aria-pressed={layer !== 'off'}
+            onClick={() =>
+              store.getState().setLayer(layer === 'off' ? 'all' : 'off')
+            }
+          >
+            <Layers />
+          </Button>
+        </nav>
+        <a
+          className="kenney-credit"
+          href="https://kenney.nl/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Assets by <strong>Kenney</strong>
+        </a>
         <CityGuide
           store={store}
           onInspect={(id) => {
@@ -340,7 +423,7 @@ export function CityExperience({ store }: { store: CityStore }) {
         )}
         <PedestrianInspector store={store} />
       </main>
-      <Toaster theme="dark" position="top-center" closeButton />
+      <Toaster theme="light" position="top-center" closeButton />
     </MotionConfig>
   );
 }

@@ -1,16 +1,14 @@
 # Streets and pedestrian access
 
-City ground is continuous and flat: no alternating plot squares, raised terrain edge walls or repeated foundation pedestals. Normal building artwork buries the common bearing course, with network endpoints lowered by the same amount. Contact solids remain in the assembly validator and are visible in foundation/isolated/exploded studies. Roads, curbs, access paths, optional grid lines and local terrain reveal keep their existing rules.
-
-Street art now uses topology-aware cantilever/twin/capped lamps with matching head-derived light pools, sparse checked curb-pocket props and six identity-stable pedestrian silhouettes. Routing is unchanged. See [visual review, clearance rules and measured costs](street-variation.md). Lamp feet use mirrored `.195/.805` corner pockets, and new raised scenery reserves `.04` tile from walking edges. Benches need a widened bay and are not part of this pass.
+[Kenney City Kit Roads and Mini Characters](kenney.md) supply street and pedestrian artwork. The connection mask selects a road tile at the matching rotation. Curbs, signs and streetlights follow the street graph. Occupied plots leave a front walking lane at 0.89 tile.
 
 `src/domain/city/streets.ts` derives a local street and walking graph from revealed terrain and occupied plots. Canvas uses the same graph to paint asphalt, sidewalks, crossings, access paths and public lamps. There is no separate random tile-walking rule.
 
 - The existing every-fourth-row/column roads remain. A road arm exists only when its revealed, unoccupied neighbor is also a road. Junctions, corners and ends therefore have matching curbs; saved buildings on road coordinates are preserved and cap neighboring roads, except the exact founding-station correction described below. New buildings cannot occupy road corridors; the ghost and domain command enforce the same rule.
-- Sidewalks run along each side of the asphalt. Pedestrians change sides at marked zebra crossings at junctions, turns and ends, never in the middle of a straight road.
+- Sidewalks run along each side of the asphalt. Pedestrians change sides at designated crossings at junctions, turns and ends, never in the middle of a straight road.
 - Occupied plots have flat perimeter access and a stopping bay in front of the hall. Adjacent plots connect so interior buildings can be reached. Pedestrians can pause there; named citizens spawn on their own plot when available and periodically choose an owned plot as a destination.
 - Routes never jump between disconnected components. Construction invalidates removed paths and moves affected walkers to the nearest remaining path node. Ambient walkers and local named citizens remain distinct; this is not authoritative multiplayer navigation.
-- Lamp posts stand on the sidewalk and cast visible warm ground pools. Fixtures and light pools are cached. They are ambient public lighting, not simulated power consumers, and do not perform dynamic shadow occlusion.
+- Streetlights and other props are scenery and consume no simulated power.
 
 Topology is reused across production and appearance changes. Route searches happen when choosing destinations, not on every animation frame. Motion uses the existing bounded Canvas loop and pauses when the canvas is hidden or covered. Reduced motion leaves pedestrians stationary.
 

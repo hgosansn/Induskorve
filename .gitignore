@@ -5,9 +5,12 @@ playwright-report/
 test-results/
 .env*
 !.env.example
+!.env.live
 *.local
 spacetimedb/src/module_bindings/
 .local-tools/
 asset-studies/
 **/__pycache__/
 *.pyc
+
+docs/.astro/

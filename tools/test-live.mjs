@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
+import { rejects } from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { createServer } from 'node:net';
 import { cli, portable } from './spacetime.mjs';
+import { checkLiveSchema } from './check-live.mjs';
 import { verifyLiveBrowser } from './live-browser.mjs';
 
 const run = randomUUID();
@@ -72,13 +74,45 @@ try {
   const database = `induskorve-test-${run}`;
   const denied = `${database}-auth`;
   const cleanEnv = { ...process.env };
+  delete cleanEnv.INDUSKORVE_AUTH_MODE;
   delete cleanEnv.INDUSKORVE_DEV_AUTH;
   delete cleanEnv.INDUSKORVE_TEST_TICK_MS;
   const configPath = resolve(directory, 'cli.toml');
+  // Maincloud creates a starter module before this game's first deployment.
+  // Updating it must initialize the world without a destructive republish.
+  const starter = resolve(directory, 'starter');
+  await mkdir(resolve(starter, 'src'), { recursive: true });
+  for (const file of ['package.json', 'tsconfig.json'])
+    await copyFile(resolve('spacetimedb', file), resolve(starter, file));
+  await writeFile(
+    resolve(starter, 'src/index.ts'),
+    `
+    import {schema} from 'spacetimedb/server';
+    const db = schema({});
+    export default db;
+    export const init = db.init(()=>{});
+    export const onConnect = db.clientConnected(()=>{});
+    export const onDisconnect = db.clientDisconnected(()=>{});
+  `,
+  );
   cli(
     [
       'publish',
       database,
+      '--module-path',
+      starter,
+      '--server',
+      uri,
+      '--yes=skip-login',
+    ],
+    { configPath, env: cleanEnv },
+  );
+  await rejects(checkLiveSchema(uri, database), /Missing city schema/);
+  cli(
+    [
+      'publish',
+      database,
+      '--delete-data=never',
       '--module-path',
       'spacetimedb',
       '--server',
@@ -89,6 +123,7 @@ try {
       configPath,
       env: {
         ...cleanEnv,
+        INDUSKORVE_AUTH_MODE: 'name',
         INDUSKORVE_DEV_AUTH: 'local-tests',
         INDUSKORVE_TEST_TICK_MS: '100',
       },
@@ -106,6 +141,7 @@ try {
     ],
     { configPath, env: cleanEnv },
   );
+  await checkLiveSchema(uri, database);
   const test = spawn(
     process.execPath,
     [

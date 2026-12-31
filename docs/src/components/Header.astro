@@ -1,0 +1,31 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+const base = import.meta.env.BASE_URL;
+---
+
+<div class="mast">
+  <a class="wordmark" href={base}>
+    <img width="40" height="40" alt="" src={base + 'city.svg'} />
+    Induskorve <span>Engineering</span>
+  </a>
+  {import.meta.env.PROD && <Search />}
+  <a
+    class="back"
+    href={import.meta.env.DEV ? 'http://127.0.0.1:5173/' : base + '../'}
+  >
+    Back to game{' '}
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14m-6-6 6 6-6 6" />
+    </svg>
+  </a>
+</div>

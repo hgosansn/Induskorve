@@ -18,6 +18,10 @@ import {
   type BuildingModule,
 } from '../../domain/city/model';
 import type { CityCommand } from '../../domain/city/commands';
+import {
+  displayOpeningFor,
+  modelFor,
+} from '../../rendering/canvas/building-layout';
 import { CommandConfirmation } from './command-confirmation';
 
 export function StructureInspector({
@@ -40,6 +44,10 @@ export function StructureInspector({
   );
   const b = world.buildings.find((b) => b.id === id);
   if (!b) return null;
+  const appearance = world.appearances.find((a) => a.buildingId === b.id);
+  const hasFrame = !!displayOpeningFor(
+    modelFor(b.type, appearance?.design?.shape, appearance?.seed ?? 0.5),
+  );
   const n = networks.services.get(b.id)!;
   const stats = buildingStats(b);
   const stock =
@@ -172,9 +180,9 @@ export function StructureInspector({
         </p>
       )}
       <p className="my-5 text-[11px] leading-relaxed text-muted-foreground">
-        Local services · sagging wires carry power.
+        Turn on networks to see power lines.
         <br />
-        Blue dots indicate logistics; copper pipes recover heat.
+        Blue dots show logistics. Copper pipes carry heat.
       </p>
       {citizenId ? (
         <div className="space-y-4 border-t border-border pt-4">
@@ -214,8 +222,8 @@ export function StructureInspector({
           )}
           {isCivicKind(b.type) && (
             <p className="text-xs text-muted-foreground">
-              Powered windows and facade displays. Residents, rent and shop
-              trade are not simulated yet.
+              Electricity powers this building. Residents, rent and shop trade
+              are not simulated yet.
             </p>
           )}
           {b.type === 'warehouse' && (
@@ -243,95 +251,106 @@ export function StructureInspector({
                 ? 'Pause machinery'
                 : 'Start machinery'}
           </Button>
-          {mode === 'local' ? (
-            <div className="space-y-2">
-              <Label htmlFor="billboard">Billboard image / GIF</Label>
-              <Input
-                id="billboard"
-                type="file"
-                accept="image/png,image/jpeg,image/gif,image/webp"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  if (
-                    file.size > 1_500_000 ||
-                    ![
-                      'image/png',
-                      'image/jpeg',
-                      'image/gif',
-                      'image/webp',
-                    ].includes(file.type)
-                  ) {
-                    toast.error(
-                      'Choose a PNG, JPEG, WebP or GIF under 1.5 MB.',
-                    );
-                    return;
-                  }
-                  const targetId = b.id;
-                  try {
-                    const source = await new Promise<string>(
-                      (resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(String(reader.result));
-                        reader.onerror = () =>
-                          reject(new Error('Image could not be read.'));
-                        reader.readAsDataURL(file);
-                      },
-                    );
-                    await store.getState().billboard(targetId, source);
-                    toast.success('Billboard updated in this browser.');
-                  } catch (error) {
-                    toast.error(
-                      error instanceof Error
-                        ? error.message
-                        : 'Billboard upload failed.',
-                    );
-                  }
-                }}
-              />
-            </div>
-          ) : creator ? (
-            <div className="space-y-2">
-              <Label htmlFor="approved-billboard">Approved city artwork</Label>
-              <select
-                id="approved-billboard"
-                className="min-h-11 w-full border border-input bg-background px-3 text-sm"
-                disabled={pendingAction || !assets.length}
-                defaultValue=""
-                onChange={(event) => {
-                  const id = event.target.value;
-                  if (id)
-                    void attempt(() => store.getState().billboard(b.id, id));
-                }}
+          {hasFrame && (
+            <>
+              {mode === 'local' ? (
+                <div className="space-y-2">
+                  <Label htmlFor="billboard">Billboard image / GIF</Label>
+                  <Input
+                    id="billboard"
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (
+                        file.size > 1_500_000 ||
+                        ![
+                          'image/png',
+                          'image/jpeg',
+                          'image/gif',
+                          'image/webp',
+                        ].includes(file.type)
+                      ) {
+                        toast.error(
+                          'Choose a PNG, JPEG, WebP or GIF under 1.5 MB.',
+                        );
+                        return;
+                      }
+                      const targetId = b.id;
+                      try {
+                        const source = await new Promise<string>(
+                          (resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () =>
+                              resolve(String(reader.result));
+                            reader.onerror = () =>
+                              reject(new Error('Image could not be read.'));
+                            reader.readAsDataURL(file);
+                          },
+                        );
+                        await store.getState().billboard(targetId, source);
+                        toast.success('Billboard updated in this browser.');
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error
+                            ? error.message
+                            : 'Billboard upload failed.',
+                        );
+                      }
+                    }}
+                  />
+                </div>
+              ) : creator ? (
+                <div className="space-y-2">
+                  <Label htmlFor="approved-billboard">
+                    Approved city artwork
+                  </Label>
+                  <select
+                    id="approved-billboard"
+                    className="min-h-11 w-full border border-input bg-background px-3 text-sm"
+                    disabled={pendingAction || !assets.length}
+                    defaultValue=""
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      if (id)
+                        void attempt(() =>
+                          store.getState().billboard(b.id, id),
+                        );
+                    }}
+                  >
+                    <option value="">
+                      {assets.length
+                        ? 'Choose artwork'
+                        : 'No approved artwork available'}
+                    </option>
+                    {assets.map((asset) => (
+                      <option key={asset.id} value={asset.id}>
+                        Artwork #{asset.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  You can add compatible machinery and restart this structure.
+                  Its creator controls removals, shutdowns and facade artwork.
+                </p>
+              )}
+              <Button
+                variant="ghost"
+                className="w-full"
+                onClick={() => attempt(() => store.getState().billboard(b.id))}
+                disabled={!creator || pendingAction || !appearance?.billboard}
               >
-                <option value="">
-                  {assets.length
-                    ? 'Choose artwork'
-                    : 'No approved artwork available'}
-                </option>
-                {assets.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    Artwork #{asset.id}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              You can add compatible machinery and restart this structure. Its
-              creator controls removals, shutdowns and facade artwork.
-            </p>
+                <RotateCcw />
+                {appearance?.design?.display === 'animated'
+                  ? 'Use animated city advert'
+                  : 'Remove custom artwork'}
+              </Button>
+            </>
           )}
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={() => attempt(() => store.getState().billboard(b.id))}
-            disabled={!creator || pendingAction}
-          >
-            <RotateCcw />
-            Use animated city advert
-          </Button>
         </div>
       ) : (
         <p className="eyebrow">Join city to interact</p>

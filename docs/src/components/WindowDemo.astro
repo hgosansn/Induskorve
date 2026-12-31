@@ -1,0 +1,114 @@
+---
+import city from '../../images/large-city.jpg';
+import { windowPadding } from '../../../src/rendering/canvas/render-margin';
+const pad = windowPadding(1280);
+const padY = windowPadding(800);
+---
+
+<figure class="demo" data-window>
+  <div class="legend">
+    <span>Visible city</span>
+    <span>Prepared area</span>
+  </div>
+  <svg
+    viewBox="0 0 2700 1410"
+    role="img"
+    aria-label="Move the white camera rectangle through the yellow loading buffer. The buffer shifts after 256 pixels."
+  >
+    <image href={city.src} x="-250" y="-295" width="3200" height="2000" />
+    <mask id="outside">
+      <rect width="100%" height="100%" fill="white" />
+      <rect
+        data-buffer
+        x={670 - pad}
+        y={305 - padY}
+        width={1280 + pad * 2}
+        height={800 + padY * 2}
+        fill="black"
+      />
+    </mask>
+    <mask id="inside">
+      <rect width="100%" height="100%" fill="white" />
+      <rect
+        data-camera
+        x="670"
+        y="305"
+        width="1280"
+        height="800"
+        fill="black"
+      />
+    </mask>
+    <rect
+      width="100%"
+      height="100%"
+      fill="#13244c"
+      opacity=".65"
+      mask="url(#outside)"
+    />
+    <rect
+      data-buffer
+      x={670 - pad}
+      y={305 - padY}
+      width={1280 + pad * 2}
+      height={800 + padY * 2}
+      fill="#ffcf44"
+      fill-opacity=".29"
+      stroke="#ffcf44"
+      stroke-width="16"
+      stroke-dasharray="40 16"
+      mask="url(#inside)"
+    />
+    <rect
+      data-camera
+      x="670"
+      y="305"
+      width="1280"
+      height="800"
+      fill="none"
+      stroke="white"
+      stroke-width="16"
+    />
+  </svg>
+  <div class="controls">
+    <label for="pan">
+      Pan right <output for="pan">0 px</output>
+    </label>
+    <input id="pan" type="range" min="0" max="480" value="0" step="1" />
+    <p aria-live="polite">Reusing the original buffer</p>
+  </div>
+</figure>
+<script>
+  import {
+    beyondMargin,
+    windowPadding,
+  } from '../../../src/rendering/canvas/render-margin';
+  const figure = document.querySelector('[data-window]')!;
+  const pan = figure.querySelector('input')!;
+  const status = figure.querySelector('p')!;
+  const pad = windowPadding(1280);
+  // Scrub a deterministic rightward trip in one-pixel steps, including rewind.
+  let center = 670;
+  const centers = [center];
+  for (let px = 1; px <= Number(pan.max); px++) {
+    if (beyondMargin(670 + px - center, pad)) center = 670 + px;
+    centers.push(center);
+  }
+  function update() {
+    const dx = pan.valueAsNumber,
+      origin = centers[dx]!;
+    figure
+      .querySelectorAll('[data-camera]')
+      .forEach((rect) => rect.setAttribute('x', String(670 + dx)));
+    figure
+      .querySelectorAll('[data-buffer]')
+      .forEach((rect) => rect.setAttribute('x', String(origin - pad)));
+    figure.querySelector('output')!.value = dx + ' px';
+    const message =
+      origin === 670
+        ? 'Reusing the original buffer'
+        : 'Buffer recentered at ' + (origin - 670) + ' px';
+    if (status.textContent !== message) status.textContent = message;
+  }
+  pan.addEventListener('input', update);
+  update();
+</script>

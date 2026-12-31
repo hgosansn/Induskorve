@@ -1,3 +1,5 @@
+import { pedestrianAppearance } from '../../rendering/canvas/pedestrians';
+import { characters } from '../../rendering/assets/pedestrians';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +19,11 @@ export function PedestrianInspector({ store }: { store: CityStore }) {
   const citizen = key.startsWith('citizen:')
     ? world.citizens.find((c) => c.id === key.slice(8))
     : undefined;
+  const appearance = pedestrianAppearance({
+    person: citizen,
+    phase: Number(key.slice('ambient:'.length)),
+  });
+  const column = characters.indexOf(appearance.kind);
   const buildings = citizen
     ? world.buildings.filter((b) => b.creatorId === citizen.id)
     : [];
@@ -65,9 +72,17 @@ export function PedestrianInspector({ store }: { store: CityStore }) {
           <X />
         </Button>
       </div>
-      <h2 className="mb-4 text-xl font-semibold">
-        {citizen?.name ?? 'City pedestrian'}
-      </h2>
+      <div className="profile-title">
+        <span
+          aria-hidden="true"
+          style={{
+            backgroundPositionX: `${(100 * column) / (characters.length - 1)}%`,
+          }}
+        />
+        <h2 className="text-xl font-semibold">
+          {citizen?.name ?? 'City pedestrian'}
+        </h2>
+      </div>
       <dl className="space-y-3">
         {stats.map(([label, value]) => (
           <div

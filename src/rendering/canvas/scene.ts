@@ -1,9 +1,11 @@
+import { tilesInBounds, maxRise } from './render-window';
+import { homeZoom } from './geometry';
 import { createCanvasLoop } from './frame-loop';
 import { paintPixelRain } from './pixel-rain';
 import { roofHeight } from './building-layout';
 import type { BuildingDraft } from '../../domain/city/model';
 import { createArtwork } from './artwork.js';
-import { advanceWalkers, syncWalkers } from './pedestrians';
+import { advanceWalkers, pedestrianHeight, syncWalkers } from './pedestrians';
 import { readPalette } from '../palette';
 import { BUILDINGS } from '../../domain/city/catalog';
 import type { Walker } from './view-model';
@@ -54,8 +56,8 @@ export function createCityScene(
   const citySurface = document.createElement('canvas');
   const cityContext = citySurface.getContext('2d')!;
   const artwork = createArtwork(cityContext);
-  let pixelStyle = true,
-    rainEnabled = true;
+  let pixelStyle = false,
+    rainEnabled = false;
   const palette = readPalette();
   const controller = new AbortController();
   const signal = controller.signal;
@@ -119,24 +121,24 @@ export function createCityScene(
       y: frame.H * 0.53 + frame.panY + at[1] * frame.zoom,
     };
   };
-  const frontBuilding = (x: number, y: number) =>
-    [...frame.buildings.values()]
-      .sort((a, b) => b.x + b.y - a.x - a.y)
-      .find((b) => {
-        const p = iso(b.x + 0.5, b.y + 0.5),
-          sx = frame.W * 0.53 + frame.panX + p[0] * frame.zoom,
-          sy = frame.H * 0.53 + frame.panY + p[1] * frame.zoom;
-        return (
-          Math.abs(x - sx) < 22 * frame.zoom &&
-          y < sy + 5 * frame.zoom &&
-          y > sy - Math.max(b.h, roofHeight(b)) * frame.zoom - 8 * frame.zoom
-        );
-      });
+  const frontBuilding = (x: number, y: number) => {
+    const u = (x - frame.W * 0.53 - frame.panX) / frame.zoom;
+    const v = (y - frame.H * 0.53 - frame.panY) / frame.zoom;
+    return tilesInBounds(frame.buildings, {
+      left: u - 22,
+      right: u + 22,
+      top: v - 5,
+      bottom: v + maxRise,
+    })
+      .reverse()
+      .find((b) => (b.x + b.y + 1) * 13.5 - v < roofHeight(b) + 8);
+  };
   const hit = (x: number, y: number) => {
     const tile = unproject(x, y);
     return frame.buildings.get(tileKey(tile.x, tile.y));
   };
   const refreshHover = () => {
+    const bodyHeight = pedestrianHeight * frame.zoom;
     const building =
       pointer && frame.mode === 'inspect' && !drag && !grabbed
         ? hit(pointer.x, pointer.y)
@@ -154,11 +156,11 @@ export function createCityScene(
               const distance =
                 Math.hypot(
                   pointer!.x - at.x,
-                  pointer!.y - at.y + 4 * frame.zoom,
+                  pointer!.y - at.y + bodyHeight / 2,
                 ) -
                 Math.hypot(
                   pointer!.x - bt.x,
-                  pointer!.y - bt.y + 4 * frame.zoom,
+                  pointer!.y - bt.y + bodyHeight / 2,
                 );
               if (Math.abs(distance) > 3) return distance;
               return (
@@ -175,10 +177,11 @@ export function createCityScene(
               // Respect the same building/person depth ordering as the artwork.
               if (occluder && occluder.x + occluder.y + 1 > w.x + w.y)
                 return false;
+              // Keep a generous minimum target even at island scale.
               return (
-                Math.abs(pointer!.x - p.x) < Math.max(14, 5.5 * frame.zoom) &&
-                pointer!.y >= p.y - Math.max(22, 12 * frame.zoom) &&
-                pointer!.y <= p.y + Math.max(8, 4 * frame.zoom)
+                Math.abs(pointer!.x - p.x) < Math.max(14, bodyHeight * 0.75) &&
+                pointer!.y >= p.y - Math.max(22, bodyHeight * 1.4) &&
+                pointer!.y <= p.y + Math.max(8, bodyHeight * 0.5)
               );
             })
         : undefined;
@@ -240,10 +243,7 @@ export function createCityScene(
   const home = () => {
     invalidate();
     frame.panX = frame.panY = 0;
-    frame.zoom = Math.max(
-      0.35,
-      Math.min(3.5, Math.min(frame.W / 1100, frame.H / 750) * 1.1),
-    );
+    frame.zoom = homeZoom(frame.W, frame.H);
   };
   const update = (state: SceneState) => {
     if (source.world !== state.world) {
@@ -559,8 +559,8 @@ export function createCityScene(
       context.ellipse(
         p.x,
         p.y,
-        Math.max(7, 4 * frame.zoom),
-        Math.max(3, 2 * frame.zoom),
+        Math.max(7, pedestrianHeight * 0.55 * frame.zoom),
+        Math.max(3, pedestrianHeight * 0.275 * frame.zoom),
         0,
         0,
         Math.PI * 2,
@@ -573,17 +573,19 @@ export function createCityScene(
         : 'Move closer to a sidewalk or entrance'
       : canvas.getAttribute('aria-description');
     if (text && pointer) {
-      context.font = '12px monospace';
+      context.font = '800 13px "Nunito Variable", sans-serif';
       const width = Math.min(
         frame.W - 16,
         context.measureText(text).width + 20,
       );
       const x = Math.max(8, Math.min(frame.W - width - 8, pointer.x + 14));
-      const y = Math.max(8, Math.min(frame.H - 34, pointer.y + 18));
+      const y = Math.max(8, Math.min(frame.H - 66, pointer.y + 18));
       context.fillStyle = palette.card;
-      context.fillRect(x, y, width, 28);
+      context.beginPath();
+      context.roundRect(x, y, width, 28, 12);
+      context.fill();
       context.strokeStyle = palette.edge;
-      context.strokeRect(x, y, width, 28);
+      context.stroke();
       context.fillStyle = palette.foreground;
       context.textAlign = 'left';
       context.textBaseline = 'middle';
