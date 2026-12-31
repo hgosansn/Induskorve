@@ -300,7 +300,7 @@ test('collection renders each family and module without editing the city', async
   for (const [family, equipment] of [
     ['Power', ['Extra turbine', 'Heat recovery']],
     ['Foundry', ['Second furnace', 'Exhaust scrubber']],
-    ['Storage', ['Loading bay', 'Solar roof']],
+    ['Storage', ['Loading bay']],
   ] as const) {
     await collection.getByRole('radio', { name: family, exact: true }).click();
     for (const name of equipment) {
@@ -312,6 +312,25 @@ test('collection renders each family and module without editing the city', async
       await expect.poll(pixels).toBe(before);
     }
   }
+  const add = collection.getByRole('button', { name: 'Add solar panel' });
+  const remove = collection.getByRole('button', { name: 'Remove solar panel' });
+  await expect(remove).toBeDisabled();
+  const levels = [await pixels()];
+  for (let n = 1; n <= 4; n++) {
+    await add.click();
+    await expect(
+      collection.getByText(6 - n + ' power required', { exact: false }),
+    ).toBeVisible();
+    await expect.poll(pixels).not.toBe(levels[n - 1]);
+    levels.push(await pixels());
+  }
+  expect(new Set(levels).size).toBe(5);
+  await expect(add).toBeDisabled();
+  for (let n = 3; n >= 0; n--) {
+    await remove.click();
+    await expect.poll(pixels).toBe(levels[n]);
+  }
+  await expect(remove).toBeDisabled();
   expect(
     await page.evaluate(() => localStorage.getItem('induskorve:city:v3')),
   ).toBe(saved);

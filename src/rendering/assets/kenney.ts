@@ -10,7 +10,7 @@ export type Sprite<P extends Pack> = keyof (typeof frames)[P];
 type Frame = Pick<
   (typeof frames)['commercial']['building-a'],
   'left' | 'top' | 'w' | 'h' | 'anchor' | 'ppm'
->;
+> & { solar?: (typeof frames)['industrial']['building-a']['solar'] };
 const decoded = new Map<Pack, HTMLImageElement>();
 const started = new Set<Pack>();
 
@@ -40,6 +40,7 @@ export function stamp<P extends Pack>(
   name: Sprite<P>,
   [x, y]: [number, number],
   span: number,
+  panels = 0,
 ) {
   const image = sheet(pack);
   if (!image) return;
@@ -56,4 +57,19 @@ export function stamp<P extends Pack>(
     f.w * scale,
     f.h * scale,
   );
+  if (panels && f.solar) {
+    const overlay = f.solar[panels - 1];
+    if (overlay)
+      ctx.drawImage(
+        image,
+        overlay.left,
+        overlay.top,
+        overlay.w,
+        overlay.h,
+        x + (overlay.x - f.w / 2) * scale,
+        y + (overlay.y - f.anchor) * scale,
+        overlay.w * scale,
+        overlay.h * scale,
+      );
+  }
 }

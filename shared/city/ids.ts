@@ -9,13 +9,20 @@ export const BUILDING_KINDS = [
   'shop',
 ] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
+// The original all-or-nothing module already represents four panels.
+export const SOLAR_LEVELS = [
+  'solar-roof-1',
+  'solar-roof-2',
+  'solar-roof-3',
+  'solar-roof',
+] as const;
 export const MODULE_KINDS = [
   'turbine',
   'heat-exchanger',
   'furnace',
   'scrubber',
   'loading-bay',
-  'solar-roof',
+  ...SOLAR_LEVELS,
 ] as const;
 export type BuildingModule = (typeof MODULE_KINDS)[number];
 export const PROJECT_IDS = [

@@ -4,7 +4,7 @@ import {
   PROJECT_IDS,
   CONTENT_VERSION,
 } from './ids';
-import { MODULES } from './catalog';
+import { MODULES, isSolarModule } from './catalog';
 import {
   LIVE_PROTOCOL_VERSION,
   MAX_BATCH_SOURCES,
@@ -72,7 +72,8 @@ const modules = (value: unknown) => {
     !Array.isArray(value) ||
     value.length > 2 ||
     new Set(value).size !== value.length ||
-    value.some((v) => !MODULE_KINDS.includes(v))
+    value.some((v) => !MODULE_KINDS.includes(v)) ||
+    value.filter(isSolarModule).length > 1
   )
     fail('Invalid or duplicate machinery modules.');
 };

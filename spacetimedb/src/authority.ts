@@ -1,5 +1,10 @@
 /** Reducer-independent planning. No writes, local numeric IDs, clocks or client identity claims. */
-import { BUILDINGS, MODULES } from '../../shared/city/catalog';
+import {
+  BUILDINGS,
+  MODULES,
+  isSolarModule,
+  solarCount,
+} from '../../shared/city/catalog';
 import { identityKey, receiptKey } from '../../shared/city/keys';
 import {
   canonicalCommand,
@@ -198,7 +203,13 @@ export function authorizeBuildingChange(
         'invalid-command',
         'Machinery does not fit this structure.',
       );
-    if (!owner && building.modules.some((id) => !command.modules.includes(id)))
+    if (
+      !owner &&
+      (solarCount(command.modules) < solarCount(building.modules) ||
+        building.modules.some(
+          (id) => !isSolarModule(id) && !command.modules.includes(id),
+        ))
+    )
       return reject(
         'forbidden',
         'Only the creator can remove installed machinery.',

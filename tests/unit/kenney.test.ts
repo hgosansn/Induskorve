@@ -106,3 +106,19 @@ it('has local GLB sources, textures and CC0 notices for each sheet', () => {
       );
   }
 });
+
+it('has four registered solar overlays inside every storage sprite', () => {
+  for (const shape of shapes)
+    for (const model of modelsFor('warehouse', shape)) {
+      const frame = frames.industrial[model as keyof typeof frames.industrial];
+      if (!('solar' in frame)) throw Error('Missing panels for ' + model);
+      expect(frame.solar).toHaveLength(4);
+      for (const crop of frame.solar) {
+        expect(crop.x).toBeGreaterThanOrEqual(0);
+        expect(crop.y).toBeGreaterThanOrEqual(0);
+        expect(crop.w * crop.h).toBeGreaterThan(0);
+        expect(crop.x + crop.w).toBeLessThanOrEqual(frame.w);
+        expect(crop.y + crop.h).toBeLessThanOrEqual(frame.h);
+      }
+    }
+});

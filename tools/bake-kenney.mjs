@@ -103,6 +103,85 @@ try {
             height: size.y,
           };
         }
+        // Plan coordinates are fractions of the bounding box, measured from
+        // its centre. Only the horizontal layout is authored. The GLB gives
+        // each mount its actual elevation and surface normal.
+        const row = (xs, zs) => zs.flatMap((z) => xs.map((x) => [x, z]));
+        const roofs = {
+          // Single run below the ridge. H and I have offset ridgelines.
+          s: [0.435, row([-0.35, -0.117, 0.117, 0.35], [0.25])],
+          h: [0.29, row([0.245, 0.39], [-0.14, 0.14])],
+          i: [0.32, row([0.18, 0.38], [-0.15, 0.15])],
+          // The barrel roof has narrow planar strips along its length.
+          j: [0.174, row([0.22], [-0.245, -0.08, 0.085, 0.25])],
+          // Racks on the flat deck, clear of vents, skylights and parapets.
+          q: [0.26, row([-0.336], [-0.068, 0.052, 0.172, 0.292])],
+          o: [0.264, row([-0.173, 0.173], [-0.207, -0.053])],
+          a: [0.483, row([-0.14, 0.125], [-0.17, 0.103])],
+          d: [0.259, row([-0.17, 0.17], [-0.119, 0.006])],
+        };
+        const panels = new Map();
+        async function mountPanels(model, bounds, size, [length, places]) {
+          const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
+          const center = bounds.getCenter(new T.Vector3());
+          function surface(x, z) {
+            ray.ray.origin.set(x, bounds.max.y + 1, z);
+            const hit = ray.intersectObject(model, true)[0];
+            if (!hit?.face) throw Error('Missing roof surface');
+            return {
+              point: hit.point,
+              normal: hit.face.normal
+                .clone()
+                .transformDirection(hit.object.matrixWorld),
+            };
+          }
+          const mounts = [];
+          for (const [u, v] of places) {
+            const { point, normal } = surface(
+              center.x + size.x * u,
+              center.z + size.z * v,
+            );
+            const flat = normal.y > 0.999;
+            const key = flat ? 'landscape' : 'flat';
+            if (!panels.has(key)) {
+              const { scene } = await loader.loadAsync(
+                '/art/kenney/industrial/solar-panel-' + key + '.glb',
+              );
+              panels.set(key, scene);
+            }
+            const panel = panels.get(key).clone();
+            const box = new T.Box3().setFromObject(panel, true);
+            const extent = box.getSize(new T.Vector3());
+            const base = box.getCenter(new T.Vector3());
+            base.y = box.min.y;
+            panel.position.sub(base);
+            const mount = new T.Group();
+            mount.add(panel);
+            mount.position.copy(point);
+            mount.scale.setScalar(length / Math.max(extent.x, extent.z));
+            mount.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
+            if (flat) mount.rotateY(Math.PI);
+            else if (normal.z > 0.1) mount.rotateY(Math.PI / 2);
+            // Reject overhangs or a changed mesh before exporting the sheet.
+            for (const dx of [-0.5, 0, 0.5])
+              for (const dz of [-0.5, 0, 0.5]) {
+                const foot = mount.localToWorld(
+                  new T.Vector3(dx * extent.x, 0, dz * extent.z),
+                );
+                if (Math.abs(surface(foot.x, foot.z).point.y - foot.y) > 0.001)
+                  throw Error(
+                    'Unsupported panel on ' +
+                      model.name +
+                      ' at ' +
+                      [u, v] +
+                      ' near ' +
+                      foot.toArray(),
+                  );
+              }
+            mounts.push(mount);
+          }
+          return mounts;
+        }
         const characters = pack === 'mini-characters';
         const assets = names.filter((name) => {
           if (characters) return /^character-(male-|female-|worker)/.test(name);
@@ -132,6 +211,7 @@ try {
             'solar-panel-portrait',
             'solar-panel-portrait-group',
             'solar-panel-landscape',
+            'solar-panel-landscape-group',
           ].includes(name);
         });
         const sheet = document.createElement('canvas');
@@ -161,6 +241,13 @@ try {
           const unit = characters ? size.y : Math.max(size.x, size.z);
           const road =
             name.startsWith('road-') && !name.startsWith('road-sign');
+          const roof =
+            pack === 'industrial' && name.startsWith('building-')
+              ? roofs[name.slice(9)]
+              : undefined;
+          const mounts = roof
+            ? await mountPanels(model, bounds, size, roof)
+            : [];
           model.position.sub(
             new T.Vector3(
               characters ? 0 : center.x,
@@ -234,6 +321,54 @@ try {
               };
             bottom = Math.max(bottom, top + h);
             if (!characters) left += w + 2;
+          }
+          if (mounts.length) {
+            // Depth-test the mounts against the building without copying
+            // building pixels. Store one tightly cropped overlay per count.
+            const depthOnly = new T.MeshBasicMaterial({ colorWrite: false });
+            model.traverse((o) => {
+              if (o.isMesh) o.material = depthOnly;
+            });
+            const overlays = (frames[name].solar = []);
+            const scratch = document.createElement('canvas');
+            scratch.width = w;
+            scratch.height = h;
+            const scan = scratch.getContext('2d', { willReadFrequently: true });
+            for (const mount of mounts) {
+              model.add(mount);
+              renderer.render(scene, camera);
+              scan.clearRect(0, 0, w, h);
+              scan.drawImage(renderer.domElement, 0, 0);
+              const pixels = scan.getImageData(0, 0, w, h).data;
+              let x = w,
+                y = h,
+                right = 0,
+                base = 0;
+              for (let px = 0; px < w * h; px++)
+                if (pixels[4 * px + 3]) {
+                  const a = px % w,
+                    b = Math.floor(px / w);
+                  x = Math.min(x, a);
+                  y = Math.min(y, b);
+                  right = Math.max(right, a + 1);
+                  base = Math.max(base, b + 1);
+                }
+              const width = right - x,
+                rows = base - y;
+              if (width <= 0 || rows <= 0)
+                throw Error('Hidden panels on ' + name);
+              if (left + width > sheet.width) {
+                left = 0;
+                top = bottom + 2;
+              }
+              if (top + rows > sheet.height)
+                throw Error('Sheet overflow ' + name);
+              ctx.drawImage(scratch, x, y, width, rows, left, top, width, rows);
+              overlays.push({ left, top, w: width, h: rows, x, y });
+              left += width + 2;
+              bottom = Math.max(bottom, top + rows);
+            }
+            depthOnly.dispose();
           }
           if (characters) left += w;
           scene.remove(pivot);

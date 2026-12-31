@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { progressionSchema } from './technology';
-import { BUILDINGS, MODULES } from './catalog';
+import { BUILDINGS, MODULES, isSolarModule } from './catalog';
 import { BUILDING_KINDS, MODULE_KINDS } from '../../../shared/city/ids';
 
 export const buildingKindSchema = z.enum(BUILDING_KINDS);
@@ -31,6 +31,10 @@ export const moduleKinds = Object.fromEntries(
 const modulesSchema = z
   .array(moduleSchema)
   .max(2)
+  .refine(
+    (v) => v.filter(isSolarModule).length <= 1,
+    'Choose a single solar panel count',
+  )
   .refine((v) => new Set(v).size === v.length, 'Duplicate module');
 export const buildingSchema = positionSchema.extend({
   id: z

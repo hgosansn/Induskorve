@@ -4,7 +4,7 @@ import type {
   Position,
   WorldSnapshot,
 } from './model';
-import { BUILDINGS, MODULES } from './catalog';
+import { BUILDINGS, MODULES, solarCount, isSolarModule } from './catalog';
 import {
   configureModules,
   dispatchMetal,
@@ -67,10 +67,20 @@ export function applyCityCommand(
   if (command.type === 'configure') {
     const next = configureModules(world, citizenId, id, command.modules);
     const previous = world.buildings.find((b) => b.id === id)?.modules ?? [];
-    const installed = command.modules.filter((m) => !previous.includes(m));
-    const removed = previous.filter((m) => !command.modules.includes(m));
-    if (!installed.length && !removed.length) return world;
+    const installed = command.modules.filter(
+      (m) => !isSolarModule(m) && !previous.includes(m),
+    );
+    const removed = previous.filter(
+      (m) => !isSolarModule(m) && !command.modules.includes(m),
+    );
+    const delta = solarCount(command.modules) - solarCount(previous);
+    if (!installed.length && !removed.length && !delta) return world;
     const changes = [
+      delta
+        ? (delta > 0 ? 'Installed ' : 'Removed ') +
+          Math.abs(delta) +
+          (Math.abs(delta) === 1 ? ' solar panel' : ' solar panels')
+        : '',
       installed.length
         ? `Installed ${installed.map((m) => MODULES[m].label).join(', ')}`
         : '',

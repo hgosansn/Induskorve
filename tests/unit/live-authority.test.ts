@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ACTION_POLICY } from '../../shared/city/action-policy';
 import { BUILDINGS as SHARED_BUILDINGS } from '../../shared/city/catalog';
-import { BUILDINGS } from '../../src/domain/city/catalog';
+import { draftSchema, defaultDraft } from '../../src/domain/city/model';
+import {
+  BUILDINGS,
+  withSolarCount,
+  buildingStats,
+  solarCount,
+} from '../../src/domain/city/catalog';
 import { PROJECTS as SHARED_PROJECTS } from '../../shared/city/technology';
 import { PROJECTS } from '../../src/domain/city/technology';
 import {
@@ -493,4 +499,59 @@ describe('cooperative permissions and atomic transfer planning', () => {
     expect(() => planSeenMarker(8n, 11n, 10n)).toThrow('does not exist');
     expect(() => nextRevision(U64_MAX)).toThrow('limit');
   });
+});
+
+it('preserves legacy arrays and keeps exactly one solar level alongside the loading bay', () => {
+  expect(solarCount(['solar-roof'])).toBe(4);
+  for (let count = 0; count <= 4; count++) {
+    const modules = withSolarCount(['loading-bay', 'solar-roof'], count);
+    expect(solarCount(modules)).toBe(count);
+    expect(buildingStats({ type: 'warehouse', modules }).demand).toBe(
+      8 - count,
+    );
+    expect(
+      draftSchema.parse({ ...defaultDraft, kind: 'warehouse', modules })
+        .modules,
+    ).toEqual(modules);
+  }
+  const modules = ['solar-roof-1', 'solar-roof'];
+  expect(
+    draftSchema.safeParse({ ...defaultDraft, kind: 'warehouse', modules })
+      .success,
+  ).toBe(false);
+  expect(() =>
+    parseLiveCommand({
+      ...envelope,
+      kind: 'configure-modules',
+      buildingId: warehouseId,
+      expectedBuildingRevision: 2n,
+      modules,
+    }),
+  ).toThrow('modules');
+});
+it('lets a neighbor add solar panels while protecting existing panels and the loading bay', () => {
+  const existing: AuthoritativeBuilding = {
+    id: warehouseId,
+    revision: 2n,
+    creator: actor,
+    kind: 'warehouse',
+    enabled: true,
+    modules: ['loading-bay', 'solar-roof-2'],
+  };
+  const change = (by: string, n: number, bay = true) =>
+    authorizeBuildingChange(
+      by,
+      {
+        ...envelope,
+        kind: 'configure-modules',
+        buildingId: warehouseId,
+        expectedBuildingRevision: 2n,
+        modules: withSolarCount(bay ? ['loading-bay'] : [], n),
+      },
+      existing,
+    );
+  expect(() => change(other, 3)).not.toThrow();
+  expect(() => change(other, 1)).toThrow('creator');
+  expect(() => change(other, 3, false)).toThrow('creator');
+  expect(() => change(actor, 1)).not.toThrow();
 });

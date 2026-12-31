@@ -1,3 +1,4 @@
+import { SolarControl } from './solar-control';
 import { useMemo, useState } from 'react';
 import { X, Pause, Play, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import {
   BUILDINGS,
   RULES,
+  isSolarModule,
   MODULES,
   buildingStats,
 } from '../../domain/city/catalog';
@@ -190,7 +192,7 @@ export function StructureInspector({
             <fieldset className="space-y-3">
               <legend className="eyebrow mb-3">Configure machinery</legend>
               {(Object.keys(MODULES) as BuildingModule[])
-                .filter((m) => moduleKinds[m] === b.type)
+                .filter((m) => !isSolarModule(m) && moduleKinds[m] === b.type)
                 .map((m) => (
                   <Label key={m} className="items-start">
                     <input
@@ -218,6 +220,16 @@ export function StructureInspector({
                     </span>
                   </Label>
                 ))}
+              {b.type === 'warehouse' && (
+                <SolarControl
+                  modules={b.modules}
+                  canRemove={creator}
+                  disabled={pendingAction}
+                  onChange={(modules) =>
+                    setPending({ type: 'configure', buildingId: b.id, modules })
+                  }
+                />
+              )}
             </fieldset>
           )}
           {isCivicKind(b.type) && (

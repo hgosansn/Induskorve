@@ -1,3 +1,4 @@
+import { SolarControl } from './solar-control';
 import { useState } from 'react';
 import { BuildingPreview } from './building-preview';
 import {
@@ -23,7 +24,12 @@ import {
   type BuildingDesign,
 } from '../../domain/city/model';
 import type { CityStore } from '../../application/city-store';
-import { BUILDINGS, MODULES, buildingStats } from '../../domain/city/catalog';
+import {
+  BUILDINGS,
+  MODULES,
+  isSolarModule,
+  buildingStats,
+} from '../../domain/city/catalog';
 import {
   Plus,
   ChevronLeft,
@@ -240,7 +246,9 @@ export function BuildingWorkshop({
                 {civic ? 'Local services' : 'Functional modules'}
               </legend>
               {(Object.keys(MODULES) as BuildingModule[])
-                .filter((m) => moduleKinds[m] === draft.kind)
+                .filter(
+                  (m) => !isSolarModule(m) && moduleKinds[m] === draft.kind,
+                )
                 .map((m) => (
                   <Label
                     key={m}
@@ -266,6 +274,12 @@ export function BuildingWorkshop({
                     </span>
                   </Label>
                 ))}
+              {draft.kind === 'warehouse' && (
+                <SolarControl
+                  modules={draft.modules}
+                  onChange={(modules) => setDraft((d) => ({ ...d, modules }))}
+                />
+              )}
               <p className="border-l-2 border-primary pl-3 font-mono text-xs leading-relaxed">
                 {draft.kind === 'power'
                   ? `${stats.powerCapacity} power available`

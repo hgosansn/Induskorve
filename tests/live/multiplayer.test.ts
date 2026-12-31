@@ -214,6 +214,38 @@ describe('real SpacetimeDB server', () => {
     expect(w.producedMetal + w.bootstrapMetal).toBe(
       stored + contributed + w.shippedMetal,
     );
+    // Two citizens contribute to the public warehouse. Neither owns it.
+    const storage = [...a.conn.db.building.iter()].find(
+      (b) => b.kind === 'warehouse',
+    )!;
+    for (const [client, level] of [
+      [a, 'solar-roof-1'],
+      [b, 'solar-roof-2'],
+    ] as const) {
+      const update = await send(client.conn, {
+        kind: 'configure-modules',
+        buildingId: storage.id,
+        expectedBuildingRevision: client.conn.db.building.id.find(storage.id)!
+          .revision,
+        modules: [level],
+      });
+      expect(update.result.accepted).toBe(true);
+      await wait(() =>
+        [a, b].every((c) =>
+          [...c.conn.db.buildingModule.iter()].some(
+            (m) => m.buildingId === storage.id && m.kind === level,
+          ),
+        ),
+      );
+    }
+    const downgrade = await send(a.conn, {
+      kind: 'configure-modules',
+      buildingId: storage.id,
+      expectedBuildingRevision: a.conn.db.building.id.find(storage.id)!
+        .revision,
+      modules: ['solar-roof-1'],
+    });
+    expect(downgrade.result.rejectionCode).toBe('forbidden');
     const extra = await connect(a.token);
     await wait(() => b.conn.db.activeSessions.id.find(0)?.total === 3n);
     const identity = a.conn.identity!;

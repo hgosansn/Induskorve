@@ -14,6 +14,8 @@ Projects accept exact positive integer contributions from powered warehouses. Fr
 
 These projects unlock working controls. They do not place new landmark geometry, implement rail transport or increase industrial capacity. Ordinary single-warehouse dispatch remains available before either unlock.
 
+Storage buildings support up to four solar panels. Each saves one unit of power demand, so a standard warehouse goes from six to two. The loading bay adds two independently. The grid connection remains necessary. The original `solar-roof` ID represents all four panels, and each partial count occupies the same module slot. A neighbor may increase the count. Only the creator may reduce it in the shared city.
+
 Construction and machinery remain free; feedstock remains unlimited. The daily action experiment is archived. No action allowance, currency shop, population economy, offline production or maintenance penalty was silently added to the founding city.
 
 ## Owning definitions

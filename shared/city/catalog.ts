@@ -1,4 +1,4 @@
-import type { BuildingKind, BuildingModule } from './ids';
+import { SOLAR_LEVELS, type BuildingKind, type BuildingModule } from './ids';
 import type { ExchangePort } from './exchanges';
 
 export interface BuildingDefinition {
@@ -171,6 +171,32 @@ type StatEffects = Partial<
     number
   >
 >;
+export function isSolarModule(id: BuildingModule) {
+  return SOLAR_LEVELS.some((level) => level === id);
+}
+export function solarCount(modules: readonly BuildingModule[] = []) {
+  const id = modules.find(isSolarModule);
+  return id ? SOLAR_LEVELS.findIndex((level) => level === id) + 1 : 0;
+}
+export function withSolarCount(
+  modules: readonly BuildingModule[] = [],
+  count: number,
+) {
+  if (!Number.isInteger(count) || count < 0 || count > SOLAR_LEVELS.length)
+    throw Error('Choose zero to four panels.');
+  const result = modules.filter((m) => !isSolarModule(m));
+  if (count) result.push(SOLAR_LEVELS[count - 1]!);
+  return result;
+}
+function solarModule(count: number) {
+  return {
+    kind: 'warehouse' as const,
+    label: count === 1 ? '1 solar panel' : count + ' solar panels',
+    description:
+      'Reduces power demand by ' + count + '. Grid connection required.',
+    effects: { demand: -count },
+  };
+}
 export const MODULES: Record<
   BuildingModule,
   {
@@ -211,12 +237,10 @@ export const MODULES: Record<
       '+4 foundry connections · +200 metal storage · +2 power demand',
     effects: { storageCapacity: 4, metalCapacity: 200, demand: 2 },
   },
-  'solar-roof': {
-    kind: 'warehouse',
-    label: 'Solar roof',
-    description: '4 less power demand; still needs a grid connection',
-    effects: { demand: -4 },
-  },
+  'solar-roof-1': solarModule(1),
+  'solar-roof-2': solarModule(2),
+  'solar-roof-3': solarModule(3),
+  'solar-roof': solarModule(4),
 };
 export const hasModule = (
   b: { modules?: readonly BuildingModule[] },

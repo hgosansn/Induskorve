@@ -1,3 +1,5 @@
+import { applyCityCommand } from '../../src/domain/city/commands';
+import { withSolarCount } from '../../src/domain/city/catalog';
 import { advanceProduction } from '../../src/domain/city/production';
 import {
   projectWorld,
@@ -386,4 +388,29 @@ describe('composable industry', () => {
     expect(JSON.stringify(world)).toBe(before);
     expect(projectPlacement(world, draft, { x: 0, y: 0 })).toBeUndefined();
   });
+});
+
+it('keeps individual solar savings and history across a saved warehouse retrofit', () => {
+  let world = chain();
+  for (const n of [1, 2, 3, 4, 3, 2, 1, 0]) {
+    const previous = world;
+    world = worldSchema.parse(
+      applyCityCommand(world, 'alice', {
+        type: 'configure',
+        buildingId: 1,
+        modules: withSolarCount([], n),
+      }),
+    );
+    const previousLoad = calculateNetworks(previous.buildings).services.get(
+      0,
+    )!.load;
+    expect(calculateNetworks(world.buildings).services.get(0)?.load).toBe(
+      18 - n,
+    );
+    expect(world.progression?.events.at(-1)?.summary).toContain(
+      previousLoad > 18 - n
+        ? 'Installed 1 solar panel'
+        : 'Removed 1 solar panel',
+    );
+  }
 });

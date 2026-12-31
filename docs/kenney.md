@@ -24,6 +24,14 @@ All 216 GLBs are available for future changes. Alternate exports, preview images
 
 The camera projects one tile to a 54 × 27 diamond. The bake centers each model on its ground contact. Equipment artwork represents module state. These anchors are visual approximations. They do not validate mechanical clearances or structural loads. The electrical endpoint and pole use a shared position and height. Animated network traffic, smoke and city signs stay on Canvas. The camera, streets, project rules and persistence remain independent of model files.
 
+### Solar roofs
+
+Each of the eight warehouse models has four mount points in the export tool. A downward ray at each point locates the roof and its normal. Sloping roofs use flush panels aligned to that normal. The curved warehouse uses a single narrow strip of its barrel roof. Flat decks use tilted racks facing the camera. The exporter checks nine points under each mount and stops if the surface no longer supports it.
+
+The exporter draws the building into the depth buffer to hide panel pixels behind parapets. It packs four transparent crops per warehouse into the industrial sheet, one for each panel count. The game draws one crop using the building's scale and origin, so the preview and placed building stay aligned at every size. No roof geometry is queried during play.
+
+### Display frames
+
 Only Skyscraper E (model 3 of 5) has a recessed display frame. The bake measures the inner insert on that mesh after rotation and validates its dimensions. The renderer projects artwork into the opening, preserving the raised frame and ledge. Adding another display requires a verified opening on that model. Glass towers and unframed walls omit display controls. Previously saved artwork stays in the save, hidden on incompatible models.
 
 Mini Characters use an identity-based column and a shared idle or walk row. The UI also uses this sheet for portraits. The CSS portrait crop assumes 14 columns and 9 rows. Update it if that layout changes. The stock models keep their original textures.

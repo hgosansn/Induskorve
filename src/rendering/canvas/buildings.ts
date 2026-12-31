@@ -1,3 +1,4 @@
+import { solarCount } from '../../domain/city/catalog';
 import { stamp, verticalScale, type Sprite } from '../assets/kenney';
 import frames from '../assets/kenney/frames.json';
 import type { Palette } from '../palette';
@@ -27,17 +28,8 @@ export function createBuildingRenderer(
     time: number,
     options: Options,
   ) => {
-    const {
-      industrial,
-      model,
-      x,
-      y,
-      height,
-      width,
-      depth,
-      span,
-      displayOpening,
-    } = buildingLayout(b);
+    const { industrial, model, x, y, width, depth, span, displayOpening } =
+      buildingLayout(b);
     const at = (u: number, v: number, z = 0) => iso(b.x + u, b.y + v, z);
     const accent =
       b.type === 'power'
@@ -67,7 +59,15 @@ export function createBuildingRenderer(
       z = 0,
     ) => stamp(ctx, 'industrial', name, at(u, v, z), scale);
     if (!active) ctx.globalAlpha *= 0.74;
-    if (industrial) equipment(model as Sprite<'industrial'>, x, y, span);
+    if (industrial)
+      stamp(
+        ctx,
+        'industrial',
+        model as Sprite<'industrial'>,
+        at(x, y),
+        span,
+        b.type === 'warehouse' ? solarCount(modules) : 0,
+      );
     else
       stamp(ctx, 'commercial', model as Sprite<'commercial'>, at(x, y), span);
 
@@ -130,8 +130,6 @@ export function createBuildingRenderer(
         ctx.restore();
       }
     } else if (b.type === 'warehouse') {
-      if (modules.includes('solar-roof'))
-        equipment('solar-panel-landscape-group', x, y, 0.29, height * 0.94);
       if (modules.includes('loading-bay'))
         equipment('shipping-container-b', 0.83, 0.4, 0.21);
       const count = Math.min(3, Math.ceil((b.stock ?? 0) / 50));
