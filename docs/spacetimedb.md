@@ -10,7 +10,9 @@ Choose **Join city** and enter a public name. The browser keeps the anonymous Sp
 
 ## Deploy the shared city
 
-Use Node 24, `npm ci` and the SpacetimeDB 2.13.0 CLI. Sign in as a database publisher with `spacetime login`. Keep that credential out of source, chat and Vite settings.
+Use Node 24, `npm ci` and the SpacetimeDB 2.13.0 CLI. Sign in as a database publisher with `spacetime login` or use the Cloud HTTP secret below. Keep credentials out of source, chat and Vite settings.
+
+In Codex Cloud, bind the publisher token as an HTTP secret named `SPACETIMETOKEN` with `maincloud.spacetimedb.com` as its allowed domain. Supply the token without a Bearer prefix. Check that the binding is active in the running environment. The live publish command puts the proxy placeholder in a private temporary CLI configuration and removes it when the command exits. The Cloud proxy supplies the credential on the outgoing HTTPS request. With no binding, the command uses the existing CLI login. Publishing remains manual.
 
 1. Run `npm run test:live` to test an isolated starter-module upgrade, the SDK and two real browser contexts.
 2. Run `npm run db:publish:live` from the repository root. This selects the database and name mode from `.env.live`, passes `INDUSKORVE_AUTH_MODE=name` to the server and forbids data deletion. Check the target when the CLI prompts. The first connection initializes an empty upgraded starter database. Existing worlds are preserved.

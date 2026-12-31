@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -73,17 +74,33 @@ if (
       throw new Error(
         'Remove local-test overrides before publishing a live database.',
       );
-    cli(
-      [
-        'publish',
-        database,
-        '--delete-data=never',
-        '--module-path',
-        'spacetimedb',
-        '--server',
-        server,
-      ],
-      { env: { ...process.env, INDUSKORVE_AUTH_MODE: auth } },
-    );
+    const args = [
+      'publish',
+      database,
+      '--delete-data=never',
+      '--module-path',
+      'spacetimedb',
+      '--server',
+      server,
+    ];
+    const { SPACETIMETOKEN, ...environment } = process.env;
+    const env = { ...environment, INDUSKORVE_AUTH_MODE: auth };
+    if (live && SPACETIMETOKEN) {
+      // Cloud supplies a placeholder. Only its HTTPS proxy sees the credential.
+      if (server !== 'https://maincloud.spacetimedb.com')
+        throw Error('The Cloud publishing secret is only for Maincloud.');
+      const directory = mkdtempSync(resolve(tmpdir(), 'induskorve-publish-'));
+      try {
+        const configPath = resolve(directory, 'cli.toml');
+        writeFileSync(
+          configPath,
+          `spacetimedb_token = ${JSON.stringify(SPACETIMETOKEN)}\n`,
+          { mode: 0o600 },
+        );
+        cli(args, { env, configPath });
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    } else cli(args, { env });
   } else throw new Error('Use build, generate or publish.');
 }
