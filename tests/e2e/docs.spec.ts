@@ -1,5 +1,104 @@
 import { expect, test } from '@playwright/test';
 
+test('The docs follow the device until a reader chooses a theme on either page', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/docs/');
+  const root = page.locator('html');
+  const light = page.getByRole('button', { name: 'Switch to light theme' });
+  const dark = page.getByRole('button', { name: 'Switch to dark theme' });
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await light.press('Enter');
+  await expect(root).toHaveAttribute('data-theme', 'light');
+
+  await page.getByRole('link', { name: /Explore offscreen loading/ }).click();
+  await expect(dark).toBeVisible();
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', 'light');
+
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expect(page.getByRole('link', { name: 'Back to game' })).toBeInViewport(
+    { ratio: 1 },
+  );
+  await dark.click();
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.getByRole('link', { name: /^Induskorve/ }).click();
+  await expect(light).toBeInViewport({ ratio: 1 });
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`Docs titles and controls keep readable contrast in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    for (const slug of [
+      '',
+      'render-window/',
+      'depth-order/',
+      'street-graph/',
+    ]) {
+      await page.goto('/docs/' + slug);
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      );
+      const ratios = await page
+        .locator(
+          [
+            '.wordmark, .wordmark span, .mast [data-open-modal], .theme-toggle, .back',
+            'h1, h2, h3, .opening em, .opening p, .start, .card-copy p, .art-credit',
+            '.sidebar-content [aria-current], .sl-markdown-content p',
+            '.legend, .controls label, .controls output, .choices button',
+          ].join(', '),
+        )
+        .evaluateAll((elements) => {
+          // WCAG relative luminance for the docs' opaque sRGB colors.
+          function luminance(rgb: string) {
+            const [r, g, b] = rgb.match(/\d+/g)!.map((channel) => {
+              const c = Number(channel) / 255;
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+          }
+          return elements.flatMap((element) => {
+            const fg = luminance(getComputedStyle(element).color);
+            let surface = element;
+            while (
+              surface.parentElement &&
+              getComputedStyle(surface).backgroundColor ===
+                'rgba(0, 0, 0, 0)' &&
+              getComputedStyle(surface).backgroundImage === 'none'
+            ) {
+              surface = surface.parentElement;
+            }
+            const style = getComputedStyle(surface);
+            // Both ends of the sky gradient must work behind the headline.
+            const backgrounds = style.backgroundImage.match(
+              /rgb\([^)]+\)/g,
+            ) ?? [style.backgroundColor];
+            return backgrounds.map((background) => {
+              const bg = luminance(background);
+              return {
+                label:
+                  element.getAttribute('aria-label') ??
+                  element.textContent?.trim(),
+                ratio: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+              };
+            });
+          });
+        });
+      expect(ratios.length).toBeGreaterThan(0);
+      expect(ratios.filter(({ ratio }) => ratio < 4.5)).toEqual([]);
+    }
+  });
+}
+
 test('Docs opens the illustrated notes and the camera refreshes past the margin', async ({
   page,
 }) => {

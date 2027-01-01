@@ -1,5 +1,6 @@
 ---
 import Search from '@astrojs/starlight/components/Search.astro';
+import { Icon } from '@astrojs/starlight/components';
 const base = import.meta.env.BASE_URL;
 ---
 
@@ -9,11 +10,18 @@ const base = import.meta.env.BASE_URL;
     Induskorve <span>Engineering</span>
   </a>
   {import.meta.env.PROD && <Search />}
+  <button type="button" class="theme-toggle" aria-label="Switch theme">
+    <Icon name="moon" class="moon" size="1.3rem" />
+    <Icon name="sun" class="sun" size="1.3rem" />
+  </button>
   <a
     class="back"
+    aria-label="Back to game"
     href={import.meta.env.DEV ? 'http://127.0.0.1:5173/' : base + '../'}
   >
-    Back to game{' '}
+    <span>
+      <span class="back-prefix">Back to </span>game
+    </span>
     <svg
       width="17"
       height="17"

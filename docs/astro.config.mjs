@@ -16,7 +16,8 @@ export default defineConfig({
       components: {
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
-        ThemeProvider: './src/components/Light.astro',
+        ThemeProvider: './src/components/ThemeProvider.astro',
+        MobileMenuFooter: './src/components/MobileMenuFooter.astro',
       },
       customCss: ['./src/styles/site.css'],
       sidebar: [

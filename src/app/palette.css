@@ -37,3 +37,45 @@
   --peach: #fff3da;
   --amber: #996200;
 }
+
+/* Starlight sets data-theme only on the docs. Keep navy ink on yellow actions in both themes. */
+:root[data-theme] {
+  --heading: var(--ink);
+  --on-primary: var(--card);
+  --link: #284ccb;
+  --sidebar: #f9fbfe;
+  --library: #fafcff;
+  --panel-shadow: #e8eff8;
+  --sun-shadow: #e7aa21;
+  --sky-start: #e1f6ff;
+  --sky-end: #9ce2fa;
+  --cover-blue: #c9e8ff;
+  --cover-purple: #e8dfff;
+  --cover-green: #ccf4e3;
+  --label-purple: #7039ba;
+  --label-green: #067161;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0e192c;
+  --foreground: #dae7f8;
+  --card: #172842;
+  --primary: #91baff;
+  --muted: #b2c7e1;
+  --edge: #37506d;
+  --surface: #203655;
+  --heading: #f4f8ff;
+  --on-primary: var(--ink);
+  --link: #a1d6ff;
+  --sidebar: #122139;
+  --library: var(--background);
+  --panel-shadow: #081222;
+  --sky-start: #183259;
+  --sky-end: #15506a;
+  --cover-blue: #244a72;
+  --cover-purple: #403969;
+  --cover-green: #1b514e;
+  --label-purple: #d3b6ff;
+  --label-green: #82eac7;
+}
