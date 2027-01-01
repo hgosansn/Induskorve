@@ -1,35 +1,24 @@
 ---
-title: One graph for roads and walkers
-description: How a change to a junction also changes where pedestrians can cross.
+title: Where can a walker cross the street?
+description: How a new crossing saves two friends a detour.
 ---
 
 import GraphDemo from '../../components/GraphDemo.astro';
 
-Two pedestrians stand on opposite sides of a straight road. The shortest line between them crosses traffic. How can we make sure a painted crossing and a walkable crossing always agree?
+You’re standing at A. A friend is waiting at B, just across the street. You’re close enough to wave, but the nearest crossing is farther down the block.
 
-## Change one street
+## A shortcut across the road
 
-Switch to the T-junction. Watch both the road markings and the green route from A to B. The game’s own street builder and pathfinder computed both examples when this page was built.
+The green line shows the walk to your friend. On the straight street, you have to follow the sidewalk to the crossing and double back on the other side.
 
 <GraphDemo />
 
-On the straight street, the walker has to go to the end of the road to get across. Adding a side street creates a junction. The new crossing connects A and B directly.
+When a side street joins the road, it forms a T-junction. A new crossing appears right between A and B. Neither of you has moved, but now you can walk straight across.
 
-## Derive both answers together
+## How does a walker know?
 
-Each street tile checks its four neighbors in north, east, south, west order. The resulting four values pick a road sprite and determine which corners a walker can reach.
+Think of a subway map. The dots mark stations and the lines show which ones are connected. A map of connections like this is called a **graph**.
 
-| Street     | Connected neighbors   | Route across the north edge       |
-| ---------- | --------------------- | --------------------------------- |
-| Straight   | North and south       | Follow the sidewalk to a crossing |
-| T-junction | North, east and south | Use the new crossing              |
+In Induskorve, the dots mark places like street corners and doorways. Sidewalks and crossings connect them. To plan a walk, the game looks for a route with the fewest connections.
 
-The corners and entrances become **nodes**, or places a person can stand. The allowed steps between them become **edges**. A breadth-first search visits places in order of how many steps it takes to reach them. The walker keeps the resulting route and follows it over multiple frames.
-
-## Know when to rebuild
-
-A change in stored metal leaves the street layout intact. Construction can change the layout and invalidate a route. The game checks the occupied cells, their owners and the revealed land before reusing the graph. Ownership matters because citizens can stop at their own buildings.
-
-This saves repeated graph construction and keeps the art and movement rules together. The search still minimizes the number of edges. If a long sidewalk takes more time than two short ones, a route with fewer edges can be slower.
-
-The example calls `buildStreets` and `walkingRoute` in `src/domain/city/streets.ts`, then uses the renderer’s `roadModel` to choose each tile.
+The game uses the same street layout to paint the road and plan the walk. When the stripes appear at the new junction, the walker’s map gets a new connection too. That’s the little green line straight across the street.

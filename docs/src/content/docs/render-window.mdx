@@ -1,39 +1,26 @@
 ---
 title: Loading the city ahead of the camera
-description: How a small buffer lets us reuse terrain and load artwork just before it comes into view.
+description: How the game gets the next street ready before you see it.
 ---
 
 import WindowDemo from '../../components/WindowDemo.astro';
 
-Drag the city eight pixels to the left. Almost everything on screen was there a moment ago. In our 2,500-building test city, that tiny movement used to make the renderer repaint **5,037 ground tiles**.
+Nudge the camera to the right. Almost everything on screen was there a moment ago. In our test city of 2,500 buildings, that tiny movement used to make the game repaint all **5,037 ground tiles**.
 
-## Keep a margin around the view
+## A little extra at the edges
 
-The white rectangle is the screen. The yellow border marks the ground already drawn into a larger, offscreen canvas. Move the slider past **256 pixels** and watch the border catch up.
+The white frame shows what’s on your screen. We also draw a strip of ground just beyond each edge. That extra space, shown in yellow, is the **buffer**.
 
 <WindowDemo />
 
-For a 1,280 × 800 screen we add 320 pixels on the left and right, and 200 above and below. A small pan changes which part of this 1,920 × 1,200 image we copy to the screen. Walkers and smoke still move independently.
+As the camera moves to the right, a street that was just outside the frame slides into view. We can reuse the same picture of the ground while people walk along the sidewalks. Before the camera reaches the yellow edge, we draw a fresh patch of ground around the new view.
 
-We refresh when the camera travels more than 80% of either margin. On a horizontal trip that gives us **64 pixels of spare ground** at the threshold. A large jump goes straight to the new location. The slider replays the same trip from its starting point.
+A wider buffer lets you travel farther between updates, but it takes up more memory. In one close-up view of our test city, the screen and buffer together needed just **442 of the 5,037 tiles**. When we nudged the camera, we didn’t have to repaint a single tile.
 
 ## Where does lazy loading help?
 
-The renderer uses two rules to limit the work. **Culling** skips objects that cannot appear on screen. We use tile coordinates to find nearby buildings. A tower can still appear when its base sits below the screen, so the query reaches down far enough to catch its roof. A wire can cross the screen even when both poles are outside.
+Imagine someone has put a photo on a skyscraper’s sign across town. You might spend your whole visit by the waterfront and never see it. Why load that photo when you first arrive?
 
-**Lazy loading** delays preparing an image until we expect to need it. A tower’s custom LED artwork starts loading when the tower enters the buffer. When it leaves, the renderer releases the image if no other nearby sign needs it. The shared sprite sheets stay available. The simulation still covers the whole city, so an offscreen factory can keep producing metal.
+The game starts loading the photo when the tower enters the buffer. That’s **lazy loading**. We wait until you’re likely to need the picture, with a little time to spare before the sign comes into view.
 
-## What did we gain?
-
-At 3× zoom, one buffered view included **287 of 2,500 buildings** and **442 of 5,037 tiles**. We timed 60 draws after ten warm-up draws in Chromium 156 at 1,280 × 800 and a device pixel ratio of 1.
-
-| Time to submit a pan draw |  Before | After, three runs |
-| ------------------------- | ------: | ----------------: |
-| Median                    | 31.1 ms |        1.6–1.8 ms |
-| 95th percentile           | 43.9 ms |        1.9–5.7 ms |
-
-The slowest final pan draw took 30.4 ms. These timings cover Canvas commands, excluding simulation and browser compositing. They include the benefits of [reusing the draw order](../depth-order/) too.
-
-The cost is memory. A surface 1.5 times as wide and tall stores **2.25 times as many pixels**, about 8.8 MiB at one device pixel per CSS pixel. At double pixel density that rises to about 35 MiB. A bigger buffer would make refreshes less frequent, but each one would cost more.
-
-The example uses the game's margin rule from `render-margin.ts`. To reproduce the measurement, start the game with `npm run dev` and run `node tools/benchmark-renderer.mjs` in a second terminal with Playwright Chromium installed.
+The rest of the city keeps going. A factory across town can still make metal while you watch [a walker pass behind a tree](../depth-order/) on the waterfront.

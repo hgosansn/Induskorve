@@ -1,3 +1,4 @@
+import { tileKey } from '../../domain/city/model';
 import type { Palette } from '../palette';
 import type { RenderWindow } from './render-window';
 import type { RenderFrame } from './view-model';
@@ -5,6 +6,47 @@ import { paintRoad } from './streets';
 import { sheet } from '../assets/kenney';
 import { streetHash } from './street-scenery';
 import { createGeometry, iso, type Point } from './geometry';
+
+const bankHeight = 7;
+
+// Walk clockwise from one exposed midpoint to the next. (nx, ny) points to water.
+function traceFoam(
+  path: Path2D,
+  terrain: RenderFrame['terrain'],
+  x: number,
+  y: number,
+  nx: number,
+  ny: number,
+) {
+  const dx = -ny,
+    dy = nx;
+  const level = nx + ny > 0 ? bankHeight : -1;
+  const mx = x + (1 + nx) / 2,
+    my = y + (1 + ny) / 2;
+  path.moveTo(...iso(mx, my, -level));
+  const landAhead = terrain.has(tileKey(x + dx, y + dy));
+  if (landAhead && !terrain.has(tileKey(x + dx + nx, y + dy + ny))) {
+    path.lineTo(...iso(mx + dx, my + dy, -level));
+    return;
+  }
+  const turn = landAhead ? -1 : 1;
+  const nextLevel = (dx + dy) * turn > 0 ? bankHeight : -1;
+  const cx = mx + dx / 2,
+    cy = my + dy / 2;
+  const end = iso(cx - (turn * nx) / 2, cy - (turn * ny) / 2, -nextLevel);
+  // Projected banks have slopes ±1/2. Their intersection shifts sideways
+  // where the foam passes from the raised back edge to the base of the sand.
+  const [u, v] = iso(cx, cy, -(nextLevel + level) / 2);
+  const tip = u + (nx ? level - nextLevel : nextLevel - level);
+  const inlet = landAhead && nextLevel !== level;
+  path.arcTo(tip, v, ...end, inlet ? 2 : 6);
+  path.lineTo(...end);
+  // Cover the narrow gap between the inside curve and the foot of the bank.
+  if (inlet) {
+    path.lineTo(tip, v);
+    path.closePath();
+  }
+}
 
 interface Tree {
   x: number;
@@ -85,47 +127,44 @@ function createTerrainPainter(ctx: CanvasRenderingContext2D, p: Palette) {
         }
       ctx.restore();
     }
-    // Continuous coast under the union of revealed plots.
+    // The near shore washes over the banks. The plots hide the far shore's inner edge.
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const foam = new Path2D();
     for (const { x, y } of tiles) {
-      const corners = [
-        iso(x, y),
-        iso(x + 1, y),
-        iso(x + 1, y + 1),
-        iso(x, y + 1),
-      ];
-      const front = !terrain.has(`${x + 1},${y}`),
-        side = !terrain.has(`${x},${y + 1}`);
-      if (
-        front ||
-        side ||
-        !terrain.has(`${x - 1},${y}`) ||
-        !terrain.has(`${x},${y - 1}`)
-      ) {
+      const left = !terrain.has(tileKey(x - 1, y)),
+        right = !terrain.has(tileKey(x, y - 1)),
+        front = !terrain.has(tileKey(x + 1, y)),
+        side = !terrain.has(tileKey(x, y + 1));
+      if (!left && !right && !front && !side) continue;
+      const b = iso(x + 1, y),
+        c = iso(x + 1, y + 1),
+        d = iso(x, y + 1);
+      if (previewOnly) {
+        polygon([iso(x, y), b, c, d], '');
+        ctx.strokeStyle = p.steel;
         ctx.lineWidth = 7;
-        ctx.lineJoin = 'round';
-        polygon(corners, p.shallows);
-        ctx.strokeStyle = previewOnly ? p.steel : p.wave;
         ctx.stroke();
+      } else {
+        if (right) traceFoam(foam, terrain, x, y, 0, -1);
+        if (front) traceFoam(foam, terrain, x, y, 1, 0);
+        if (side) traceFoam(foam, terrain, x, y, 0, 1);
+        if (left) traceFoam(foam, terrain, x, y, -1, 0);
       }
+      const edge = (u: Point, v: Point, color: string) => {
+        const down = ([x, y]: Point, d: number): Point => [x, y + d];
+        polygon([u, v, down(v, bankHeight), down(u, bankHeight)], color, color);
+        polygon([u, v, down(v, 2), down(u, 2)], p.grass);
+      };
+      if (front) edge(b, c, p['sand-shadow']);
+      if (side) edge(c, d, p.sand);
     }
-    for (const { x, y } of tiles) {
-      const front = !terrain.has(`${x + 1},${y}`),
-        side = !terrain.has(`${x},${y + 1}`);
-      if (front || side) {
-        const a = iso(x + 1, y),
-          b = iso(x + 1, y + 1),
-          c = iso(x, y + 1);
-        const edge = (u: Point, v: Point, color: string) => {
-          const down = ([x, y]: Point, d: number): Point => [x, y + d];
-          polygon([u, v, down(v, 7), down(u, 7)], color, color);
-          polygon([u, v, down(v, 2), down(u, 2)], p.grass);
-        };
-        if (front) edge(a, b, p['sand-shadow']);
-        if (side) edge(b, c, p.sand);
-      }
-    }
+    ctx.strokeStyle = p.foam;
+    ctx.lineWidth = 2.3;
+    ctx.stroke(foam);
+    ctx.restore();
     for (const { x, y, exposure } of tiles) {
-      const key = `${x},${y}`,
+      const key = tileKey(x, y),
         street = !previewOnly && streets.roads.get(key),
         occupied = buildings.has(key);
       const seed = streetHash(x, y, 17);

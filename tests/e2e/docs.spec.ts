@@ -35,7 +35,7 @@ test('Readers can move a walker and change a junction on mobile', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/');
-  await page.getByRole('link', { name: /Sorting a street/ }).click();
+  await page.getByRole('link', { name: /How a walker passes/ }).click();
   await page.getByRole('slider').fill('50');
   await expect(page.locator('[data-depth] output')).toHaveText(
     'Lamp → Walker → Tree',
@@ -45,7 +45,7 @@ test('Readers can move a walker and change a junction on mobile', async ({
     'Lamp → Tree → Walker',
   );
   await page.getByRole('link', { name: /^Induskorve/ }).click();
-  await page.getByRole('link', { name: /One graph/ }).click();
+  await page.getByRole('link', { name: /Where can a walker cross/ }).click();
   const junction = page.getByRole('button', { name: 'T-junction' });
   await junction.click();
   await expect(junction).toHaveAttribute('aria-pressed', 'true');

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { homeZoom, iso } from '../../src/rendering/canvas/geometry';
 
 test('foundry sprites update a reduced-motion preview after decoding and share image requests', async ({
   page,
@@ -61,6 +62,44 @@ test('the Kenney link stays usable below the panels on mobile and desktop', asyn
     expect(box.x + box.width).toBeGreaterThan(width - 30);
     expect(box.y + box.height).toBeGreaterThan(770);
   }
+});
+
+test('foam follows both far shores and overlaps the foot of both sand banks', async ({
+  page,
+}) => {
+  const width = 1740,
+    height = 1140;
+  await page.setViewportSize({ width, height });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const zoom = homeZoom(width, height);
+  // Sample exposed edge midpoints on the founding island. The front samples
+  // are half a unit above the bottom of the seven-unit sand face.
+  const samples = [
+    iso(-7, -5.5, 1),
+    iso(-5.5, -7, 1),
+    iso(7, 7.5, -6.5),
+    iso(7.5, 7, -6.5),
+  ].map(
+    ([x, y]) => [width * 0.53 + x * zoom, height * 0.53 + y * zoom] as const,
+  );
+  const shores = await page
+    .locator('main > canvas')
+    .evaluate((el: HTMLCanvasElement, points) => {
+      const ctx = el.getContext('2d')!;
+      const foam = getComputedStyle(el).getPropertyValue('--foam').trim();
+      return points.map(([x, y]) => {
+        const { data } = ctx.getImageData(x, y, 1, 1);
+        return (
+          '#' +
+            Array.from(data.slice(0, 3), (c) =>
+              c.toString(16).padStart(2, '0'),
+            ).join('') ===
+          foam
+        );
+      });
+    }, samples);
+  expect(shores).toEqual([true, true, true, true]);
 });
 
 test('the waterfront tree covers the lower part of the streetlight behind it', async ({

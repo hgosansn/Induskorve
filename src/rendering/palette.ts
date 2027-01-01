@@ -23,7 +23,7 @@ const tokens = [
   'soot',
   'water',
   'wave',
-  'shallows',
+  'foam',
   'sand',
   'sand-shadow',
   'leaf',
