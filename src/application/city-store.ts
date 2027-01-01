@@ -53,8 +53,6 @@ export interface CityState {
   guideOpen: boolean;
   guideView: 'needs' | 'projects' | 'history';
   setGuideView(view: 'needs' | 'projects' | 'history'): void;
-  previewPosition: Position | null;
-  setPreviewPosition(position: Position | null): void;
   setGuideOpen(open: boolean): void;
   contribute(
     projectId: ProjectId,
@@ -123,10 +121,6 @@ export function createCityStore(repository: CityRepository) {
       guideView: 'projects',
       setGuideView(guideView) {
         set({ guideView });
-      },
-      previewPosition: null,
-      setPreviewPosition(previewPosition) {
-        set({ previewPosition });
       },
       setGuideOpen(guideOpen) {
         set({

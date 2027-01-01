@@ -56,11 +56,14 @@ export function CityGuide({
   const totalReady = stocks.reduce((sum, s) => sum + s.metal, 0);
   const events = [...(world.progression?.events ?? [])].reverse();
   if (!open || !overview) return null;
-  const fundingSources = (id: ProjectId) => {
-    const maximum = Math.min(
-      projectStatus(world, id).remaining,
-      pooled && canPool ? totalReady : (source?.metal ?? 0),
+  const projects = (Object.keys(PROJECTS) as ProjectId[])
+    .map((id) => ({ id, ...projectStatus(world, id) }))
+    .sort(
+      (a, b) =>
+        Number(a.complete) - Number(b.complete) ||
+        Number(b.available) - Number(a.available),
     );
+  const fundingSources = (id: ProjectId, maximum: number) => {
     let remaining = amounts[id] === undefined ? maximum : Number(amounts[id]);
     if (
       !Number.isSafeInteger(remaining) ||
@@ -83,9 +86,7 @@ export function CityGuide({
         className="surface city-context-panel absolute right-4 z-10 w-[calc(100%-2rem)] max-w-sm overflow-y-auto sm:right-8"
       >
         <div className="flex items-center justify-between gap-3 px-5 pt-4">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">
-            The founding district
-          </p>
+          <h2>{citizenId ? 'Contribute' : 'City projects'}</h2>
           <Button
             size="icon"
             variant="ghost"
@@ -95,16 +96,9 @@ export function CityGuide({
             <X aria-hidden="true" />
           </Button>
         </div>
-        <h2 className="px-5 text-xl font-semibold">
-          {view === 'needs'
-            ? 'Find your next contribution'
-            : view === 'projects'
-              ? 'Build what comes next'
-              : 'The marks we leave'}
-        </h2>
         <nav
           aria-label="City guide sections"
-          className="flex flex-wrap gap-1 border-b border-border p-3"
+          className="flex flex-wrap gap-1 border-b border-border px-3 py-2"
         >
           {(
             [
@@ -123,43 +117,11 @@ export function CityGuide({
             </Button>
           ))}
         </nav>
-        <div className="space-y-5 p-5 text-sm leading-relaxed">
-          <p className="text-xs text-muted-foreground">
-            {mode === 'live'
-              ? 'Shared city · saved by the server. Production continues while you are away.'
-              : 'Local city · saved in this browser. Production pauses when you leave.'}
-          </p>
+        <div className="space-y-4 p-4 text-sm leading-relaxed">
           {view === 'needs' && (
             <>
-              <p>
-                Restore a connection, improve machinery or help fund a shared
-                goal. Choose where your contribution matters.
-              </p>
-              <dl className="grid grid-cols-2 gap-4 border-y border-border py-4">
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    Metal in storage
-                  </dt>
-                  <dd className="mt-1 font-mono text-xl">{overview.stored}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    Added next cycle
-                  </dt>
-                  <dd className="mt-1 font-mono text-xl">
-                    +{overview.nextCycleMetal}
-                  </dd>
-                </div>
-              </dl>
-              <p className="text-xs text-muted-foreground">
-                Next-cycle output accounts for power, storage and remaining
-                space. A cycle lasts {RULES.cycleMs / 1000} seconds
-                {mode === 'live'
-                  ? ' in the shared city.'
-                  : ' while joined and visible.'}
-              </p>
               <div>
-                <h3 className="mb-3 font-medium">
+                <h3 className="font-bold">
                   {overview.needs.length
                     ? `${overview.needs.length} ${overview.needs.length === 1 ? 'structure needs' : 'structures need'} attention`
                     : 'Required services are available'}
@@ -168,7 +130,7 @@ export function CityGuide({
                   {overview.needs.slice(0, 3).map(({ building, service }) => {
                     const need = explainNeed(building, service);
                     return (
-                      <li key={building.id} className="py-3">
+                      <li key={building.id} className="space-y-2 pt-3 pb-2">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <span>
                             {need.label} #{building.id}
@@ -177,12 +139,11 @@ export function CityGuide({
                             {need.status}
                           </span>
                         </div>
-                        <p className="my-2 text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {need.explanation}
                         </p>
                         <Button
-                          variant="outline"
-                          size="sm"
+                          className="min-h-10"
                           onClick={() => onInspect(building.id)}
                         >
                           Inspect structure <ArrowRight aria-hidden="true" />
@@ -210,64 +171,72 @@ export function CityGuide({
                   You can inspect freely. Join city to build or contribute.
                 </p>
               )}
+              <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4">
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    Metal in storage
+                  </dt>
+                  <dd className="mt-1 font-mono text-xl">{overview.stored}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    Added next cycle
+                  </dt>
+                  <dd className="mt-1 font-mono text-xl">
+                    +{overview.nextCycleMetal}
+                  </dd>
+                </div>
+              </dl>
+              <details className="text-sm text-muted-foreground">
+                <summary className="cursor-pointer font-bold">
+                  How production works
+                </summary>
+                <p className="mt-1">
+                  Ironworks add metal every {RULES.cycleMs / 1000} seconds when
+                  they have power and warehouse space.{' '}
+                  {mode === 'live'
+                    ? 'Production continues while you are away.'
+                    : 'Production runs while you are in edit mode with this tab visible.'}
+                </p>
+              </details>
             </>
           )}
           {view === 'projects' && (
             <>
-              <p>
-                Contribute stored metal to unlock useful capabilities for this
-                city. Existing buildings keep working.
-              </p>
-              {citizenId && stocks.length > 0 && (
-                <fieldset className="space-y-3 border-y border-border py-4">
-                  <legend className="font-medium">Contribution source</legend>
-                  <Label htmlFor="project-warehouse">Powered warehouse</Label>
-                  <select
-                    id="project-warehouse"
-                    className="min-h-11 w-full border border-input bg-background px-3 text-sm"
-                    value={source?.buildingId ?? ''}
-                    onChange={(e) => setWarehouseId(Number(e.target.value))}
-                    disabled={pooled && canPool}
-                  >
-                    {stocks.map((s) => (
-                      <option key={s.buildingId} value={s.buildingId}>
-                        #{s.buildingId} · {s.metal} metal
-                      </option>
-                    ))}
-                  </select>
-                  {canPool && (
-                    <Label className="min-h-11">
-                      <input
-                        type="checkbox"
-                        checked={pooled}
-                        onChange={(e) => setPooled(e.target.checked)}
-                      />
-                      Coordinate all powered warehouses
-                    </Label>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {totalReady} metal ready across {stocks.length} powered
-                    warehouses. Materials are deducted only after confirmation.
-                  </p>
-                </fieldset>
+              {!citizenId && (
+                <p>Join the city to contribute metal to a project.</p>
               )}
-              <div className="space-y-6">
-                {(Object.keys(PROJECTS) as ProjectId[]).map((id) => {
-                  const status = projectStatus(world, id),
-                    technology = TECHNOLOGIES[status.definition.unlock];
-                  const sources = fundingSources(id),
-                    amount = sources.reduce((sum, s) => sum + s.amount, 0);
+              {citizenId && !stocks.length && (
+                <p className="text-muted-foreground">
+                  No metal is ready in powered warehouses. Check power and
+                  storage in Needs.
+                </p>
+              )}
+              {citizenId && hasCapability(world, 'dispatch-all') && (
+                <Button
+                  disabled={!totalReady}
+                  onClick={() => setPending({ type: 'dispatch-all' })}
+                >
+                  Preview coordinated dispatch
+                </Button>
+              )}
+              <div className="space-y-4">
+                {projects.map((status) => {
+                  const { id } = status;
+                  const technology = TECHNOLOGIES[status.definition.unlock];
                   const maximum = Math.min(
                     status.remaining,
                     pooled && canPool ? totalReady : (source?.metal ?? 0),
                   );
+                  const sources = fundingSources(id, maximum);
+                  const amount = sources.reduce((sum, s) => sum + s.amount, 0);
                   return (
                     <section
                       key={id}
                       aria-label={status.definition.label}
                       className="project-card rounded-xl bg-muted p-4"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="font-medium">
                           {status.definition.label}
                         </h3>
@@ -278,10 +247,7 @@ export function CityGuide({
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {status.definition.description}
-                      </p>
-                      <p className="mt-3 font-mono">
+                      <p className="mt-1 font-mono">
                         {status.delivered} / {status.definition.cost} metal
                       </p>
                       <div
@@ -290,7 +256,7 @@ export function CityGuide({
                         aria-valuemin={0}
                         aria-valuemax={status.definition.cost}
                         aria-valuenow={status.delivered}
-                        className="my-3 h-2 overflow-hidden rounded-full bg-background"
+                        className="my-2 h-2 overflow-hidden rounded-full bg-background"
                       >
                         <div
                           className="h-full bg-materials"
@@ -299,9 +265,9 @@ export function CityGuide({
                           }}
                         />
                       </div>
-                      <p className="text-xs">Unlock: {technology.label}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {technology.description}
+                      <p className="text-sm">
+                        {status.complete ? 'Unlocked' : 'Unlocks'}{' '}
+                        {technology.label}
                       </p>
                       {!status.available && (
                         <p className="mt-3 text-xs text-power">
@@ -312,6 +278,84 @@ export function CityGuide({
                           .
                         </p>
                       )}
+                      {citizenId &&
+                        status.available &&
+                        !status.complete &&
+                        stocks.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            <Label htmlFor={`source-${id}`}>
+                              Powered warehouse
+                            </Label>
+                            <select
+                              id={`source-${id}`}
+                              className="w-full border border-input bg-background px-3 text-sm"
+                              value={source?.buildingId ?? ''}
+                              onChange={(e) =>
+                                setWarehouseId(Number(e.target.value))
+                              }
+                              disabled={pooled && canPool}
+                            >
+                              {stocks.map((s) => (
+                                <option key={s.buildingId} value={s.buildingId}>
+                                  #{s.buildingId} · {s.metal} metal
+                                </option>
+                              ))}
+                            </select>
+                            {canPool && (
+                              <Label className="min-h-11">
+                                <input
+                                  type="checkbox"
+                                  checked={pooled}
+                                  onChange={(e) => setPooled(e.target.checked)}
+                                />
+                                Coordinate all powered warehouses
+                              </Label>
+                            )}
+                            <Label htmlFor={`fund-${id}`}>
+                              Contribution · metal
+                            </Label>
+                            <Input
+                              id={`fund-${id}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              max={maximum}
+                              step={1}
+                              value={amounts[id] ?? maximum}
+                              aria-invalid={amount === 0}
+                              aria-describedby={`fund-help-${id}`}
+                              onChange={(e) =>
+                                setAmounts((current) => ({
+                                  ...current,
+                                  [id]: e.target.value,
+                                }))
+                              }
+                            />
+                            <p
+                              id={`fund-help-${id}`}
+                              className={`text-xs ${amount === 0 ? 'text-power' : 'text-muted-foreground'}`}
+                            >
+                              Enter 1 to {maximum} whole units of metal.
+                            </p>
+                            <Button
+                              className="h-auto min-h-11 w-full whitespace-normal"
+                              aria-label={`Preview ${amount} metal contribution`}
+                              disabled={amount === 0}
+                              onClick={() =>
+                                setPending({
+                                  type: 'contribute',
+                                  projectId: id,
+                                  sources,
+                                })
+                              }
+                            >
+                              Preview {amount} metal
+                            </Button>
+                          </div>
+                        )}
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        {technology.description}
+                      </p>
                       {status.contributors.length > 0 && (
                         <p className="mt-3 text-xs text-muted-foreground">
                           Contributions:{' '}
@@ -323,67 +367,12 @@ export function CityGuide({
                             .join('; ')}
                         </p>
                       )}
-                      {!status.complete && citizenId && (
-                        <div className="mt-4 space-y-2">
-                          {status.available && maximum > 0 && (
-                            <>
-                              <Label htmlFor={`fund-${id}`}>
-                                Contribution · metal
-                              </Label>
-                              <Input
-                                id={`fund-${id}`}
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                max={maximum}
-                                step={1}
-                                value={amounts[id] ?? maximum}
-                                aria-invalid={amount === 0}
-                                aria-describedby={`fund-help-${id}`}
-                                onChange={(e) =>
-                                  setAmounts((current) => ({
-                                    ...current,
-                                    [id]: e.target.value,
-                                  }))
-                                }
-                              />
-                              <p
-                                id={`fund-help-${id}`}
-                                className={`text-xs ${amount === 0 ? 'text-power' : 'text-muted-foreground'}`}
-                              >
-                                Choose a whole amount between 1 and {maximum}{' '}
-                                metal.
-                              </p>
-                            </>
-                          )}
-                          <Button
-                            className="w-full"
-                            variant="outline"
-                            disabled={!status.available || amount === 0}
-                            onClick={() =>
-                              setPending({
-                                type: 'contribute',
-                                projectId: id,
-                                sources,
-                              })
-                            }
-                          >
-                            Preview {amount} metal contribution
-                          </Button>
-                        </div>
-                      )}
                     </section>
                   );
                 })}
               </div>
-              {!stocks.length && (
-                <p className="text-muted-foreground">
-                  No metal is ready in powered warehouses. Restore services and
-                  let the ironworks produce before contributing.
-                </p>
-              )}
               <div>
-                <h3 className="mb-3 font-medium">City technology</h3>
+                <h3 className="font-bold">City technology</h3>
                 <ul className="space-y-3">
                   {(Object.keys(TECHNOLOGIES) as TechnologyId[]).map((id) => (
                     <li key={id}>
@@ -397,23 +386,10 @@ export function CityGuide({
                   ))}
                 </ul>
               </div>
-              {citizenId && hasCapability(world, 'dispatch-all') && (
-                <Button
-                  disabled={!totalReady}
-                  onClick={() => setPending({ type: 'dispatch-all' })}
-                >
-                  Preview coordinated dispatch
-                </Button>
-              )}
             </>
           )}
           {view === 'history' && (
             <>
-              <p>
-                Buildings, machinery changes and deliveries carry a
-                contributor’s name. Your work becomes part of the district’s
-                history.
-              </p>
               {events.length ? (
                 <ol className="divide-y divide-border">
                   {events.map((event) => (

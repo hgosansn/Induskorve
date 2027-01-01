@@ -1,5 +1,5 @@
 import { SolarControl } from './solar-control';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BuildingPreview } from './building-preview';
 import {
   Dialog,
@@ -62,13 +62,16 @@ export function BuildingWorkshop({
   store,
   browse = false,
   open: controlledOpen,
+  onKeyboardPlacement,
   onOpenChange,
 }: {
   store: CityStore;
   browse?: boolean;
   open?: boolean;
   onOpenChange?(open: boolean): void;
+  onKeyboardPlacement?(): void;
 }) {
+  const keyboardPlacement = useRef(false);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
   const setOpen = onOpenChange ?? setLocalOpen;
@@ -128,7 +131,16 @@ export function BuildingWorkshop({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-4xl">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (keyboardPlacement.current && onKeyboardPlacement) {
+            keyboardPlacement.current = false;
+            event.preventDefault();
+            onKeyboardPlacement();
+          }
+        }}
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-4xl"
+      >
         <DialogHeader>
           <DialogTitle>
             {browse ? 'Building collection' : 'Design your building'}
@@ -331,7 +343,8 @@ export function BuildingWorkshop({
               Cancel
             </Button>
             <Button
-              onClick={() => {
+              onClick={(event) => {
+                keyboardPlacement.current = event.detail === 0;
                 store.getState().prepare(
                   hasFrame
                     ? draft

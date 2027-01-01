@@ -3,12 +3,24 @@ import type { CityStore } from '../../application/city-store';
 import { applyCityCommand } from '../../domain/city/commands';
 import { describeImpact } from '../../domain/city/guidance';
 import { BUILDINGS } from '../../domain/city/catalog';
+import type { PlotCursor } from '../../rendering/canvas/scene';
+import type { Position } from '../../domain/city/model';
 import { Button } from '@/components/ui/button';
 
-export function PlacementForecast({ store }: { store: CityStore }) {
+export function PlacementForecast({
+  store,
+  cursor,
+  onPlace,
+}: {
+  store: CityStore;
+  cursor: PlotCursor | null;
+  onPlace(position: Position): void;
+}) {
+  const position = cursor?.position;
+  const pinned = cursor && cursor.input !== 'mouse';
   const world = store((s) => s.world),
     draft = store((s) => s.draft),
-    position = store((s) => s.previewPosition),
+    pending = store((s) => s.pending),
     actor = store((s) => s.citizenId),
     tool = store((s) => s.tool);
   const result = useMemo(() => {
@@ -23,11 +35,9 @@ export function PlacementForecast({ store }: { store: CityStore }) {
             position,
           }),
         ),
-        error: null,
       };
     } catch (e) {
       return {
-        impact: null,
         error: e instanceof Error ? e.message : 'Choose an available plot.',
       };
     }
@@ -36,47 +46,68 @@ export function PlacementForecast({ store }: { store: CityStore }) {
   return (
     <aside
       aria-label="Placement forecast"
-      className="surface city-context-panel absolute right-4 z-10 w-[calc(100%-2rem)] max-w-sm space-y-3 overflow-y-auto p-5 sm:right-8"
+      className="surface city-context-panel placement-forecast absolute right-4 z-10 max-w-sm space-y-3 overflow-y-auto p-4 sm:right-8"
     >
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">
-        Placement forecast
-      </p>
-      <h2 className="text-lg font-semibold">{BUILDINGS[tool].label}</h2>
-      {!result ? (
-        <p className="text-sm text-muted-foreground">
-          Move over a revealed plot to check services and the effect on nearby
-          buildings.
-        </p>
-      ) : result.error ? (
-        <p className="text-sm text-power" role="status">
-          {result.error}
-        </p>
-      ) : (
-        <>
-          <p className="text-sm">
-            Metal added next cycle:{' '}
-            <span className="font-mono">
-              {result.impact!.outputBefore} → {result.impact!.outputAfter}
+      <div
+        aria-live={pinned ? 'polite' : 'off'}
+        aria-atomic="true"
+        className="space-y-1 text-sm"
+      >
+        <h2>{BUILDINGS[tool].label}</h2>
+        {pinned && (
+          <p className="font-bold">
+            Plot {cursor.position.x}, {cursor.position.y} · {cursor.label}
+          </p>
+        )}
+        {!result ? (
+          <p className="text-muted-foreground">
+            <span className="touch-instruction">
+              Tap a green plot to preview it. Drag to pan.
+            </span>
+            <span className="mouse-instruction">
+              Hover over an open plot to preview it, then click to build.
             </span>
           </p>
-          <p className="text-sm text-muted-foreground">
-            {result.impact!.lostService.length
-              ? `Loses service: ${result.impact!.lostService.map((id) => `#${id}`).join(', ')}`
-              : 'No existing structures lose service.'}
-          </p>
-        </>
+        ) : 'error' in result ? (
+          <p className="text-power">{result.error}</p>
+        ) : (
+          <>
+            <p>
+              Metal next cycle {result.impact.outputBefore} →{' '}
+              {result.impact.outputAfter}
+            </p>
+            <p className="text-muted-foreground">
+              {result.impact.lostService.length
+                ? `Loses service: ${result.impact.lostService.map((id) => `#${id}`).join(', ')}`
+                : 'No service loss.'}
+            </p>
+          </>
+        )}
+      </div>
+      {cursor?.input === 'keyboard' && (
+        <p className="text-sm text-muted-foreground">
+          Arrow keys to move{result?.impact && ' · Enter to build'}
+        </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Choose an empty green plot to build for free. Press Escape or
-        right-click to cancel.
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => store.getState().cancel()}
-      >
-        Cancel placement
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {pinned && (
+          <Button
+            className="min-h-11 flex-1"
+            disabled={pending || !result?.impact}
+            onClick={() => onPlace(cursor.position)}
+          >
+            Build here
+          </Button>
+        )}
+        <Button
+          className="min-h-11 flex-1"
+          variant="outline"
+          aria-label="Cancel placement"
+          onClick={() => store.getState().cancel()}
+        >
+          {pinned ? 'Cancel' : 'Cancel placement'}
+        </Button>
+      </div>
     </aside>
   );
 }

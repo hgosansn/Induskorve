@@ -117,7 +117,7 @@ export function StructureInspector({
           )}
         </div>
         {b.type === 'warehouse' && (
-          <div className="text-materials">
+          <div className="text-materials-ink">
             <dt>MATERIALS HUB</dt>
             <dd>
               {n.stockLoad} / {stats.storageCapacity} foundries served
@@ -126,7 +126,7 @@ export function StructureInspector({
         )}
         {b.type === 'factory' && (
           <>
-            <div className="text-materials">
+            <div className="text-materials-ink">
               <dt>MATERIALS LINK</dt>
               <dd>
                 {n.storageId !== undefined
@@ -146,7 +146,7 @@ export function StructureInspector({
                 </Button>
               )}
             </div>
-            <div className="text-production">
+            <div className="text-production-ink">
               <dt>METAL OUTPUT</dt>
               <dd>
                 {n.output} metal / 10 s
@@ -171,7 +171,7 @@ export function StructureInspector({
         </ul>
       ) : null}
       {b.type === 'warehouse' && (
-        <p className="mt-4 font-mono text-sm text-materials">
+        <p className="mt-4 font-mono text-sm text-materials-ink">
           {stock} / {stats.metalCapacity} metal stored
         </p>
       )}
@@ -181,7 +181,7 @@ export function StructureInspector({
           footprint
         </p>
       )}
-      <p className="my-5 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="my-5 text-sm leading-relaxed text-muted-foreground">
         Turn on networks to see power lines.
         <br />
         Blue dots show logistics. Copper pipes carry heat.

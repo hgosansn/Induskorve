@@ -171,3 +171,50 @@ test('Search links directly to the indexed article', async ({ page }) => {
   await expect(page).toHaveURL(/\/docs\/render-window\//);
   await expect(page.getByRole('slider')).toBeVisible();
 });
+
+test('enlarged article controls have separate targets and route letters stay readable', async ({
+  page,
+}) => {
+  await page.goto('/docs/street-graph/');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 540, 820, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const scale of [100, 125, 150, 200]) {
+      await page.evaluate(
+        (scale) => (document.documentElement.style.fontSize = scale + '%'),
+        scale,
+      );
+      const issues = await page
+        .locator(
+          '.mast a, .mast [data-open-modal], .theme-toggle, .sl-menu-button',
+        )
+        .evaluateAll((elements) => {
+          let right = 0;
+          return elements
+            .filter((el) => {
+              const rect = el.getBoundingClientRect();
+              if (!rect.width) return false;
+              const hit = document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2,
+              );
+              const overlap = rect.x < right || rect.right > innerWidth;
+              right = rect.right;
+              return overlap || !el.contains(hit);
+            })
+            .map((el) => el.getAttribute('aria-label') || el.textContent);
+        });
+      expect(issues, `${width} px at ${scale}%`).toEqual([]);
+      if (scale === 100) {
+        const pixels = await page
+          .locator('[data-graph] text')
+          .first()
+          .evaluate(
+            (el: SVGTextElement) =>
+              parseFloat(getComputedStyle(el).fontSize) * el.getScreenCTM()!.a,
+          );
+        expect(pixels).toBeGreaterThanOrEqual(13);
+      }
+    }
+  }
+});

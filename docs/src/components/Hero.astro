@@ -21,9 +21,6 @@ const { data } = Astro.locals.starlightRoute.entry;
 
 <div class="intro">
   <div class="opening">
-    <p class="kicker">
-      <span></span>Game systems &amp; engineering
-    </p>
     <h1 id="_top" data-page-title set:html={data.hero?.title ?? data.title} />
     <p>{data.hero?.tagline}</p>
     <a class="start" href={base + notes[0].slug + '/'}>

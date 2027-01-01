@@ -36,10 +36,10 @@ import {
   Blocks,
   ChevronDown,
 } from 'lucide-react';
+import { guestSuffix } from './guest-label';
 import { CityBrand } from './city-brand';
 import { PedestrianInspector } from './pedestrian-inspector';
 import { CityGuide } from './city-guide';
-import { PlacementForecast } from './placement-forecast';
 const JoinCityDialog = lazy(() =>
   import('./join-city-dialog').then((m) => ({ default: m.JoinCityDialog })),
 );
@@ -59,7 +59,9 @@ export function CityExperience({ store }: { store: CityStore }) {
     mode = store((s) => s.mode),
     signedIn = store((s) => s.signedIn),
     nameOnly = store((s) => s.nameOnly),
-    returningName = store((s) => s.guestProfiles?.[0]?.name),
+    profiles = store((s) => s.guestProfiles),
+    returningName = profiles?.[0]?.name,
+    suffix = profiles?.[0] && guestSuffix(profiles[0], profiles),
     activeSessions = store((s) => s.activeSessions),
     connectionStatus = store((s) => s.connectionStatus),
     pending = store((s) => s.pending),
@@ -151,71 +153,6 @@ export function CityExperience({ store }: { store: CityStore }) {
               <ClipboardList />
               {citizen ? 'Contribute' : 'City projects'}
             </Button>
-            {citizen ? (
-              <BuildingWorkshop
-                store={store}
-                open={workshopOpen}
-                onOpenChange={setWorkshopOpen}
-              />
-            ) : (
-              <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    className="join-action min-w-0"
-                    data-returning={returningName ? true : undefined}
-                    title={
-                      returningName
-                        ? `Continue as ${returningName} or choose another citizen`
-                        : undefined
-                    }
-                    disabled={
-                      pending ||
-                      (mode === 'live' &&
-                        (signedIn || nameOnly) &&
-                        connectionStatus !== 'ready')
-                    }
-                    onClick={(event) => {
-                      if (mode === 'live' && !nameOnly && !signedIn) {
-                        event.preventDefault();
-                        void store
-                          .getState()
-                          .signIn()
-                          .catch(() =>
-                            toast.error(
-                              'Sign-in could not start. Please try again.',
-                            ),
-                          );
-                      }
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="worker-portrait shrink-0"
-                    />
-                    {returningName ? (
-                      <>
-                        <span className="max-w-80 truncate max-sm:leading-tight">
-                          <span className="max-sm:block max-sm:text-xs">
-                            Continue as{' '}
-                          </span>
-                          <span className="max-sm:block max-sm:truncate">
-                            {returningName}
-                          </span>
-                        </span>
-                        <ChevronDown aria-hidden="true" />
-                      </>
-                    ) : (
-                      'Join city'
-                    )}
-                  </Button>
-                </DialogTrigger>
-                {joinOpen && (
-                  <Suspense fallback={null}>
-                    <JoinCityDialog store={store} onOpenChange={setJoinOpen} />
-                  </Suspense>
-                )}
-              </Dialog>
-            )}
             <Dialog>
               <DialogTrigger asChild>
                 <Button className="city-action" variant="outline">
@@ -314,7 +251,9 @@ export function CityExperience({ store }: { store: CityStore }) {
                 </div>
                 {citizen && (
                   <>
-                    <p className="text-sm">{citizen.name}</p>
+                    <p className="text-sm [overflow-wrap:anywhere]">
+                      {citizen.name}
+                    </p>
                     <Button
                       variant="outline"
                       onClick={() => scene.current?.findCitizen()}
@@ -347,6 +286,75 @@ export function CityExperience({ store }: { store: CityStore }) {
                 )}
               </DialogContent>
             </Dialog>
+            {citizen ? (
+              <BuildingWorkshop
+                store={store}
+                open={workshopOpen}
+                onKeyboardPlacement={() => scene.current?.focus()}
+                onOpenChange={setWorkshopOpen}
+              />
+            ) : (
+              <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    className="join-action min-w-0"
+                    data-returning={returningName ? true : undefined}
+                    title={
+                      returningName
+                        ? `Continue as ${returningName}${suffix} or choose another citizen`
+                        : undefined
+                    }
+                    disabled={
+                      pending ||
+                      (mode === 'live' &&
+                        (signedIn || nameOnly) &&
+                        connectionStatus !== 'ready')
+                    }
+                    onClick={(event) => {
+                      if (mode === 'live' && !nameOnly && !signedIn) {
+                        event.preventDefault();
+                        void store
+                          .getState()
+                          .signIn()
+                          .catch(() =>
+                            toast.error(
+                              'Sign-in could not start. Please try again.',
+                            ),
+                          );
+                      }
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="worker-portrait shrink-0"
+                    />
+                    {returningName ? (
+                      <>
+                        <span className="flex min-w-0 max-w-80 max-sm:flex-col max-sm:leading-tight sm:gap-1">
+                          <span className="shrink-0 max-sm:text-xs">
+                            Continue as
+                          </span>
+                          <span className="flex min-w-0 justify-center gap-1">
+                            <span className="truncate">{returningName}</span>
+                            {suffix && (
+                              <span className="shrink-0">{suffix}</span>
+                            )}
+                          </span>
+                        </span>
+                        <ChevronDown aria-hidden="true" />
+                      </>
+                    ) : (
+                      'Join city'
+                    )}
+                  </Button>
+                </DialogTrigger>
+                {joinOpen && (
+                  <Suspense fallback={null}>
+                    <JoinCityDialog store={store} onOpenChange={setJoinOpen} />
+                  </Suspense>
+                )}
+              </Dialog>
+            )}
           </div>
           {warning && (
             <div
@@ -438,7 +446,6 @@ export function CityExperience({ store }: { store: CityStore }) {
             setWorkshopOpen(true);
           }}
         />
-        <PlacementForecast store={store} />
         {selectedId !== null && (
           <Suspense fallback={null}>
             <StructureInspector

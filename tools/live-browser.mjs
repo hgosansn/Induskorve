@@ -53,7 +53,8 @@ export async function verifyLiveBrowser(uri, database, directory) {
       pages[1].getByText('Shared city · 2 active sessions'),
     ).toBeVisible();
     await pages[1].screenshot({ path: resolve(directory, 'live-mobile.png') });
-    const original = 'Mira',
+    // Exercise the longest accepted name without a natural line break.
+    const original = 'MiraBluebellMiraBluebell',
       other = 'Leo';
     for (const [i, page] of pages.entries()) {
       await expect(
@@ -212,6 +213,53 @@ export async function verifyLiveBrowser(uri, database, directory) {
     await button(saved, 'Continue as Nora').click();
     await button(reopened, 'Close city guide').click();
     await inspect(reopened, 'Nora', 6);
+    // Duplicate names must remain distinguishable in either tab, even though
+    // each tab puts its own citizen first. The public name stays unchanged.
+    await reopened.reload();
+    await choose(reopened, 'Nora');
+    await button(saved, 'Rename Nora').click();
+    await reopened.getByLabel('Citizen name').fill(original);
+    await button(saved, 'Rename and join').click();
+    await button(reopened, 'Close city guide').click();
+    await reopened.setViewportSize({ width: 320, height: 720 });
+    for (const [page, number] of [
+      [reopened, 2],
+      [first, 1],
+    ]) {
+      await page.reload();
+      const label = `${original} · #${number}`;
+      const resume = button(page, `Continue as ${label}`);
+      await expect(resume).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const text of ['Continue as', `· #${number}`]) {
+        const part = resume.getByText(text, { exact: true });
+        await expect(part).toBeVisible();
+        expect(
+          await part.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+      const picker = await choose(page, label);
+      for (const index of [1, 2]) {
+        await expect(
+          button(picker, `Continue as ${original} · #${index}`),
+        ).toBeVisible();
+        await expect(
+          button(picker, `Rename ${original} · #${index}`),
+        ).toBeVisible();
+      }
+      if (page === reopened) {
+        await button(picker, `Rename ${label}`).click();
+        await expect(page.getByLabel('Citizen name')).toHaveValue(original);
+        expect(
+          await picker.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await button(picker, 'Back').click();
+      }
+      await button(picker, `Continue as ${label}`).click();
+      await button(page, 'Close city guide').click();
+      await inspect(page, original, 6);
+      await page.keyboard.press('Escape');
+    }
     await reopened.close();
     await inspect(first, original, 6);
     await first.keyboard.press('Escape');

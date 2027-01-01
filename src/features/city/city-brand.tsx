@@ -42,9 +42,7 @@ export function CityBrand({
           {status}
           {sessions !== undefined
             ? ` · ${sessions} active session${sessions === 1 ? '' : 's'}`
-            : connected
-              ? ' · Founding district'
-              : ''}
+            : ''}
         </p>
       </div>
     </div>

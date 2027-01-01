@@ -24,7 +24,8 @@
   --color-ring: var(--primary);
   --color-power: var(--amber);
   --color-materials: var(--materials);
-  --color-production: var(--production);
+  --color-materials-ink: var(--materials-ink);
+  --color-production-ink: var(--production-ink);
   --color-black: var(--ink);
   --color-white: var(--card);
   --radius-md: 0.9rem;
@@ -49,10 +50,6 @@
   button:disabled {
     cursor: not-allowed;
   }
-  :focus-visible {
-    outline: 3px solid var(--primary);
-    outline-offset: 3px;
-  }
   h1,
   h2,
   h3,
@@ -70,6 +67,15 @@
   --lift:
     0 4px 0 color-mix(in srgb, var(--ink) 13%, transparent),
     0 6px 15px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+/* Keep keyboard focus independent of the controls' decorative shadows. */
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.map-tools > div button:focus-visible,
+main > canvas:focus-visible {
+  outline-offset: -4px;
 }
 [data-slot='button'],
 [data-slot='toggle-group-item'],
@@ -97,7 +103,7 @@ button[data-variant='outline']:hover {
 }
 button[aria-pressed='true']:not([role='radio']),
 [data-slot='toggle-group-item'][data-state='on'] {
-  color: var(--primary);
+  color: var(--link);
   background: var(--steel);
   border-color: var(--steel);
 }
@@ -335,10 +341,11 @@ label.border:has(:checked) {
   align-items: center;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 .city-brand p span {
+  flex-shrink: 0;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -366,7 +373,6 @@ label.border:has(:checked) {
   color: var(--primary);
 }
 .city-actions .join-action {
-  order: 1;
   color: var(--ink);
   background: var(--sun);
 }
@@ -475,9 +481,6 @@ label.border:has(:checked) {
   .city-brand h1 {
     font-size: 1.5rem;
   }
-  .city-brand p {
-    font-size: 0.69rem;
-  }
   .city-actions {
     gap: 7px;
   }
@@ -534,10 +537,11 @@ label.border:has(:checked) {
 }
 @media (max-width: 370px) {
   .city-actions > button {
-    padding-inline: 7px;
+    padding-inline: 6px;
     font-size: 0.8rem;
   }
-  .city-actions .worker-portrait {
+  .city-actions .worker-portrait,
+  .city-actions .join-action[data-returning] svg {
     display: none;
   }
 }
@@ -564,6 +568,9 @@ label.border:has(:checked) {
 }
 .project-card:nth-child(even) {
   background: var(--peach);
+}
+.project-card :is(input[type='number'], select) {
+  background: var(--card);
 }
 .project-card h3 {
   color: var(--primary);
@@ -620,10 +627,41 @@ label.border:has(:checked) {
     height: 42px;
     flex-direction: row;
   }
-  .city-context-panel[aria-label='Placement forecast'] {
-    padding: 12px 16px;
-  }
-  .city-context-panel[aria-label='Placement forecast'] p:last-of-type {
+}
+.map-keyboard-hint:not(:empty) {
+  left: 50%;
+  bottom: 3.25rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  border-radius: 1rem;
+  padding: 0.6rem 1rem;
+  box-shadow: var(--lift);
+  background: var(--card);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.placement-forecast {
+  width: calc(100% - 6rem);
+  max-height: min(45dvh, calc(100dvh - var(--city-panel-top, 6rem) - 3rem));
+}
+.touch-instruction {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mouse-instruction {
     display: none;
+  }
+  .touch-instruction {
+    display: inline;
+  }
+}
+@media (max-width: 760px) {
+  .placement-forecast {
+    padding: 0.8rem;
+    width: calc(100% - 5.25rem);
+  }
+  .placement-forecast button {
+    padding-inline: 0.65rem;
   }
 }

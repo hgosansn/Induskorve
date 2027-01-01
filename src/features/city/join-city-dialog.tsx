@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import type { CityStore } from '../../application/city-store';
 import type { Citizen } from '../../domain/city/model';
 import { toast } from 'sonner';
+import { guestLabel } from './guest-label';
 
 export function JoinCityDialog({
   store,
@@ -75,11 +76,11 @@ export function JoinCityDialog({
           <span />
           <span />
         </div>
-        <DialogTitle>
+        <DialogTitle className="[overflow-wrap:anywhere]">
           {form === 'choose'
             ? 'Welcome back'
             : rename
-              ? 'Rename citizen'
+              ? `Rename ${guestLabel(rename, profiles ?? [])}`
               : profiles?.length
                 ? 'New citizen'
                 : 'Join the city'}
@@ -104,13 +105,13 @@ export function JoinCityDialog({
                 disabled={!ready || pending}
                 onClick={() => void enter(profile)}
               >
-                Continue as {profile.name}
+                Continue as {guestLabel(profile, profiles)}
               </Button>
               <Button
                 variant="outline"
                 size="icon"
                 className="size-11"
-                aria-label={`Rename ${profile.name}`}
+                aria-label={`Rename ${guestLabel(profile, profiles)}`}
                 title="Rename citizen"
                 disabled={!ready || pending}
                 onClick={() => {

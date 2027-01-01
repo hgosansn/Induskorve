@@ -4,6 +4,7 @@
   --foreground: #20365a;
   --card: #ffffff;
   --primary: #365ee7;
+  --link: #284ccb;
   --muted: #526989;
   --edge: #dce8f4;
   --ink: #162e52;
@@ -18,6 +19,8 @@
   --power: #ffbe29;
   --materials: #1777cf;
   --production: #ed602f;
+  --materials-ink: #075fae;
+  --production-ink: #b33e13;
   --danger: #cf3552;
   --soot: #786459;
   --water: #73cfec;
@@ -42,7 +45,6 @@
 :root[data-theme] {
   --heading: var(--ink);
   --on-primary: var(--card);
-  --link: #284ccb;
   --sidebar: #f9fbfe;
   --library: #fafcff;
   --panel-shadow: #e8eff8;

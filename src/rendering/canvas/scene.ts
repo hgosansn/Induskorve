@@ -1,5 +1,6 @@
 import { tilesInBounds, maxRise } from './render-window';
-import { homeZoom } from './geometry';
+import { homeZoom, iso } from './geometry';
+import { isRoadCorridor } from '../../domain/city/plots';
 import { createCanvasLoop } from './frame-loop';
 import { paintPixelRain } from './pixel-rain';
 import { roofHeight } from './building-layout';
@@ -28,9 +29,15 @@ export interface SceneState {
   grid: boolean;
   selectedId: number | null;
   selectedPedestrian?: string | null;
+  guideOpen?: boolean;
+}
+export interface PlotCursor {
+  position: Position;
+  input: 'mouse' | 'keyboard' | 'touch';
+  label: string;
 }
 export interface SceneEvents {
-  preview?(position: Position | null): void;
+  cursor(plot: PlotCursor | null): void;
   select(id: number | null): void;
   selectPedestrian?(key: string): void;
   place(position: Position): void;
@@ -42,6 +49,7 @@ export interface CityScene {
   update(state: SceneState): void;
   zoom(direction: 1 | -1): void;
   home(): void;
+  focus(): void;
   findCitizen(): void;
   findBuilding(id: number): void;
   dispose(): void;
@@ -82,6 +90,7 @@ export function createCityScene(
   };
   let drag: { x: number; y: number; px: number; py: number } | null = null;
   let moved = false;
+  let input: PlotCursor['input'] = 'mouse';
   let pedestrianPress = false;
   let pressedWalker: Walker | undefined;
   let pointer: Position | null = null;
@@ -99,7 +108,6 @@ export function createCityScene(
   let last = 0;
   let disposed = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const iso = (x: number, y: number) => [(x - y) * 27, (x + y) * 13.5] as const;
   const coordinates = (e: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -283,6 +291,10 @@ export function createCityScene(
     frame.selected =
       [...frame.buildings.values()].find((b) => b.id === state.selectedId) ??
       null;
+    if (frame.mode !== state.tool || frame.draft !== state.draft) {
+      frame.hover = null;
+      input = 'mouse';
+    }
     frame.draft = state.draft;
     frame.mode = state.tool;
     frame.grid = state.grid;
@@ -297,6 +309,81 @@ export function createCityScene(
     refreshHover();
     invalidate();
   };
+  // The keyboard cursor moves along the two axes of the isometric grid.
+  // Leave the camera still until the selected plot approaches the controls.
+  const pointAt = (tile: Position, nextInput: 'keyboard' | 'touch') => {
+    input = nextInput;
+    pointer = null;
+    frame.hover = tile;
+    if (input === 'keyboard') {
+      const p = screenPoint({ x: tile.x + 0.5, y: tile.y + 0.5 });
+      frame.panX +=
+        Math.max(frame.W * 0.25, Math.min(frame.W * 0.65, p.x)) - p.x;
+      const top = frame.mode !== 'inspect' && frame.W <= 760 ? 0.66 : 0.5;
+      frame.panY +=
+        Math.max(frame.H * top, Math.min(frame.H * 0.75, p.y)) - p.y;
+    }
+    refreshHover();
+    invalidate(true);
+  };
+  const keyboardStart = () =>
+    frame.hover ?? unproject(frame.W * 0.53, frame.H * 0.53);
+  const steps: Record<string, Position> = {
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },
+  };
+  canvas.addEventListener(
+    'focus',
+    () => {
+      if (canvas.matches(':focus-visible'))
+        pointAt(keyboardStart(), 'keyboard');
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    'blur',
+    () => {
+      if (input === 'keyboard' && frame.mode === 'inspect') {
+        frame.hover = null;
+        invalidate();
+      }
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || drag || grabbed)
+        return;
+      const step = steps[event.key];
+      if (step) {
+        event.preventDefault();
+        if (frame.selected || source.selectedPedestrian || source.guideOpen)
+          events.select(null);
+        const { x, y } = keyboardStart();
+        pointAt({ x: x + step.x, y: y + step.y }, 'keyboard');
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (input !== 'keyboard' || !frame.hover) {
+          pointAt(keyboardStart(), 'keyboard');
+        } else if (frame.mode === 'inspect') {
+          const { x, y } = frame.hover;
+          events.select(frame.buildings.get(tileKey(x, y))?.id ?? null);
+        } else if (
+          frame.citizen &&
+          frame.preview &&
+          frame.preview.building.x === frame.hover.x &&
+          frame.preview.building.y === frame.hover.y
+        ) {
+          events.place(frame.hover);
+        }
+      }
+    },
+    { signal },
+  );
   canvas.addEventListener(
     'pointerdown',
     (e) => {
@@ -305,6 +392,10 @@ export function createCityScene(
         return;
       }
       canvas.setPointerCapture(e.pointerId);
+      if (frame.mode === 'inspect') {
+        input = 'mouse';
+        frame.hover = null;
+      }
       const p = coordinates(e);
       pointer = p;
       refreshHover();
@@ -337,7 +428,11 @@ export function createCityScene(
     (e) => {
       const p = coordinates(e);
       pointer = p;
-      frame.hover = unproject(p.x, p.y);
+      // A touch drag pans under the selected plot. Only a tap changes it.
+      if (e.pointerType === 'mouse') {
+        input = 'mouse';
+        frame.hover = unproject(p.x, p.y);
+      }
       if (grabbed) {
         if (Math.hypot(p.x - grabbed.pointerX, p.y - grabbed.pointerY) > 4)
           moved = true;
@@ -403,7 +498,10 @@ export function createCityScene(
                 frame.buildings.get(tileKey(tile.x, tile.y))?.id ??
                 null,
             );
-        } else if (frame.citizen) events.place(tile);
+        } else if (frame.citizen) {
+          if (e.pointerType === 'mouse') events.place(tile);
+          else pointAt(tile, 'touch');
+        }
       }
       drag = null;
       refreshHover();
@@ -414,7 +512,7 @@ export function createCityScene(
   canvas.addEventListener(
     'pointerleave',
     () => {
-      frame.hover = null;
+      if (input === 'mouse') frame.hover = null;
       pointer = null;
       refreshHover();
       invalidate();
@@ -489,27 +587,42 @@ export function createCityScene(
   let previewWorld: WorldSnapshot | undefined;
   let previewDraft: BuildingDraft | undefined;
   let previewCell = '';
+  let lastInput: PlotCursor['input'] = 'mouse';
   const render = (ms: number) => {
     if (disposed || frame.W <= 0 || frame.H <= 0) return;
     const dt = Math.min(0.05, (ms - last) / 1000 || 0);
     last = ms;
+    const tile = frame.hover;
     const cell =
-      frame.hover && frame.mode !== 'inspect'
-        ? tileKey(frame.hover.x, frame.hover.y)
+      tile && (input === 'keyboard' || frame.mode !== 'inspect')
+        ? tileKey(tile.x, tile.y)
         : '';
     if (
       cell !== previewCell ||
       previewWorld !== source.world ||
-      previewDraft !== source.draft
+      previewDraft !== source.draft ||
+      lastInput !== input
     ) {
       frame.preview =
-        cell && frame.hover && source.draft
-          ? projectPlacement(source.world, source.draft, frame.hover)
+        cell && tile && source.draft && frame.mode !== 'inspect'
+          ? projectPlacement(source.world, source.draft, tile)
           : undefined;
+      // Keep transient navigation local to the canvas and its forecast.
+      if (cell && tile) {
+        const building = frame.buildings.get(cell);
+        const label = building
+          ? `${BUILDINGS[building.type].label} #${building.id}`
+          : !frame.terrain.has(cell)
+            ? 'Unrevealed'
+            : isRoadCorridor(tile)
+              ? 'Road'
+              : 'Open plot';
+        events.cursor({ position: tile, input, label });
+      } else if (previewCell) events.cursor(null);
       previewCell = cell;
       previewWorld = source.world;
       previewDraft = source.draft;
-      events.preview?.(cell && frame.hover ? { ...frame.hover } : null);
+      lastInput = input;
     }
     if (!reduceMotion.matches) {
       frame.clock = ms / 1000;
@@ -567,6 +680,27 @@ export function createCityScene(
       );
       context.stroke();
     }
+    if (tile && input !== 'mouse') {
+      const { x, y } = tile;
+      context.beginPath();
+      for (const corner of [
+        tile,
+        { x: x + 1, y },
+        { x: x + 1, y: y + 1 },
+        { x, y: y + 1 },
+      ]) {
+        const p = screenPoint(corner);
+        context.lineTo(p.x, p.y);
+      }
+      context.closePath();
+      context.lineJoin = 'round';
+      context.strokeStyle = palette.card;
+      context.lineWidth = 5;
+      context.stroke();
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.stroke();
+    }
     const text = grabbed
       ? dropNode(grabbed.walker)
         ? 'Drop on this path'
@@ -610,6 +744,10 @@ export function createCityScene(
     },
     update,
     home,
+    focus() {
+      canvas.focus({ preventScroll: true });
+      pointAt(keyboardStart(), 'keyboard');
+    },
     zoom(direction) {
       invalidate(true);
       frame.zoom = Math.max(
