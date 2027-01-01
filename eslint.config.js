@@ -13,6 +13,7 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'src/infrastructure/spacetimedb/module-bindings/**',
+      '.agents/skills/impeccable/**',
       '.local-tools/**',
     ],
   },
