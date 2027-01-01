@@ -13,6 +13,7 @@ import {
   type LiveRows,
 } from './live-read-model';
 import { SpacetimeGateway } from './sdk-gateway';
+import { createGuestSession, type GuestStorage } from './guest-session';
 
 type Intent = LiveCityCommand extends infer C
   ? C extends LiveCityCommand
@@ -25,7 +26,7 @@ export interface LiveStoreOptions {
   token?: string;
   tokenProvider?: () => Promise<string | undefined>;
   signedIn: boolean;
-  guestStorage?: Pick<Storage, 'getItem' | 'setItem'>;
+  guestStorage?: GuestStorage;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
@@ -44,24 +45,21 @@ export function createLiveCityStore(options: LiveStoreOptions) {
       throw Error('Live snapshots must never write a local city save.');
     },
   });
-  const { guestStorage } = options;
-  const nameOnly = !!guestStorage;
-  let guestToken: string | undefined;
-  const guestKey = `induskorve:guest:${options.uri}:${options.database}`;
+  const guest =
+    options.guestStorage &&
+    createGuestSession(
+      options.uri,
+      options.database,
+      options.guestStorage,
+      options.storage,
+    );
+  const nameOnly = !!guest;
+  let remembered: string | undefined;
   const gateway = new SpacetimeGateway({
     ...options,
-    ...(guestStorage && {
-      tokenProvider: async () =>
-        guestToken ?? guestStorage.getItem(guestKey) ?? undefined,
-      onToken(token: string) {
-        guestToken = token;
-        // A storage quota error must not interrupt the subscription handshake.
-        try {
-          guestStorage.setItem(guestKey, token);
-        } catch {
-          store.setState({ guestTemporary: true });
-        }
-      },
+    ...(guest && {
+      tokenProvider: guest.tokenProvider,
+      onToken: guest.onToken,
     }),
     onSessions(activeSessions) {
       if (!disposed) store.setState({ activeSessions });
@@ -84,14 +82,36 @@ export function createLiveCityStore(options: LiveStoreOptions) {
     onSnapshot(rows, actor) {
       if (disposed) return;
       current = rows;
+      const switched = identity !== actor;
       identity = actor;
       const world = model.project(rows);
+      const profile = world.citizens.find((c) => c.id === actor);
+      const previous = store.getState().world.citizens;
+      // The projection reuses unchanged citizens. Avoid reading browser storage
+      // for production ticks, moving pedestrians and unrelated building updates.
+      const refreshProfiles =
+        guest &&
+        (switched ||
+          (profile && remembered !== actor) ||
+          previous.length !== world.citizens.length ||
+          (world.citizens !== previous &&
+            world.citizens.some((c, i) => c !== previous[i])));
+      if (guest && profile && remembered !== actor) {
+        remembered = actor;
+        try {
+          guest.remember(actor);
+          store.setState({ guestTemporary: false });
+        } catch {
+          store.setState({ guestTemporary: true });
+        }
+      }
       store.setState({
         world,
         liveRevision: rows.world?.revision.toString(),
-        suggestedName:
-          rows.citizens.find((c) => c.identity.toHexString() === actor)?.name ??
-          store.getState().suggestedName,
+        suggestedName: profile?.name,
+        ...(refreshProfiles && {
+          guestProfiles: guest.profiles(world.citizens, actor),
+        }),
         approvedBillboards: rows.assets.map((a) => ({
           id: a.id.toString(),
           url: a.url,
@@ -112,7 +132,10 @@ export function createLiveCityStore(options: LiveStoreOptions) {
   };
   const joined = () => {
     ready();
-    if (!store.getState().citizenId || (!options.signedIn && !nameOnly))
+    if (
+      store.getState().citizenId !== identity ||
+      (!options.signedIn && !nameOnly)
+    )
       throw Error('Join the city before contributing.');
   };
   const send = async (intent: Intent) => {
@@ -216,6 +239,51 @@ export function createLiveCityStore(options: LiveStoreOptions) {
     return { kind: 'dispatch-metal', source: source(c.buildingId) };
   };
   const perform = async (c: CityCommand) => send(intentFor(c));
+  const selectGuest = async (id?: string) => {
+    ready();
+    if (!guest || store.getState().citizenId || store.getState().pending)
+      throw Error('Leave edit mode before choosing a citizen.');
+    if (identity === id || !guest.select(id)) return;
+    store.setState({ pending: true, guestTemporary: false });
+    try {
+      gateway.disconnect();
+      current = null;
+      identity = null;
+      remembered = undefined;
+      await gateway.connect();
+    } finally {
+      store.setState({ pending: false });
+    }
+  };
+  const enterCity = () => {
+    ready();
+    if (
+      !identity ||
+      !store.getState().world.citizens.some((c) => c.id === identity)
+    )
+      throw Error('Your city identity is unavailable.');
+    store.setState({
+      citizenId: identity,
+      guideOpen: true,
+      guideView: 'needs',
+      joinPrompt: false,
+      selectedId: null,
+      selectedPedestrian: null,
+    });
+  };
+  const rename = async (
+    profile: LiveRows['citizens'][number],
+    name: string,
+  ) => {
+    if (profile.name !== name.trim()) {
+      await send({
+        kind: 'set-profile',
+        name: name.trim(),
+        avatarSeed: profile.avatarSeed,
+        expectedProfileRevision: profile.revision,
+      });
+    }
+  };
   const setGuideView = store.getState().setGuideView;
   store.setState({
     mode: 'live',
@@ -245,44 +313,55 @@ export function createLiveCityStore(options: LiveStoreOptions) {
     signOut: options.signOut,
     captureCommand(c) {
       const intent = intentFor(c),
+        actor = identity,
         revision = current!.world!.revision.toString();
-      return { revision, perform: () => send(intent) };
+      return {
+        revision,
+        async perform() {
+          joined();
+          if (actor !== identity)
+            throw Error('Review this action as the current citizen.');
+          await send(intent);
+        },
+      };
     },
     async reconnect() {
       gateway.disconnect();
       await gateway.connect();
     },
+    ...(guest && {
+      async resumeGuest(id: string, newName?: string) {
+        await selectGuest(id);
+        const profile = ready().citizens.find(
+          (c) => c.identity.toHexString() === id,
+        );
+        if (identity !== id || !profile)
+          throw Error('Could not restore that citizen.');
+        if (newName !== undefined) await rename(profile, newName);
+        enterCity();
+      },
+    }),
     async join(name) {
       if (!options.signedIn && !nameOnly) {
         await options.signIn();
         return;
       }
+      if (guest) await selectGuest();
       const profile = ready().citizens.find(
         (c) => c.identity.toHexString() === identity,
       );
       if (!profile) {
+        guest?.rememberTab();
         await send({
           kind: 'register-profile',
           name: name.trim(),
           avatarSeed: 0,
         });
-      } else if (profile.name !== name.trim()) {
-        await send({
-          kind: 'set-profile',
-          name: name.trim(),
-          avatarSeed: profile.avatarSeed,
-          expectedProfileRevision: profile.revision,
-        });
+      } else {
+        if (guest) throw Error('Choose a new citizen to join separately.');
+        await rename(profile, name);
       }
-      if (!identity) throw Error('Your city identity is unavailable.');
-      store.setState({
-        citizenId: identity,
-        guideOpen: true,
-        guideView: 'needs',
-        joinPrompt: false,
-        selectedId: null,
-        selectedPedestrian: null,
-      });
+      enterCity();
     },
     async place(position: Position) {
       const s = store.getState();
@@ -329,6 +408,16 @@ export function createLiveCityStore(options: LiveStoreOptions) {
   return {
     store,
     gateway,
+    refreshGuests(key: string | null) {
+      if (guest?.ownsKey(key)) {
+        store.setState({
+          guestProfiles: guest.profiles(
+            store.getState().world.citizens,
+            identity,
+          ),
+        });
+      }
+    },
     async start() {
       disposed = false;
       try {

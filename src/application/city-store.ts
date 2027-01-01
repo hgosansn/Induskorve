@@ -20,6 +20,7 @@ import {
 import type {
   BuildingKind,
   NetworkLayer,
+  Citizen,
   Position,
   Tool,
   WorldSnapshot,
@@ -32,6 +33,8 @@ export interface CityState {
   signedIn: boolean;
   nameOnly?: boolean;
   guestTemporary?: boolean;
+  guestProfiles?: Citizen[];
+  resumeGuest?(id: string, newName?: string): Promise<void>;
   activeSessions?: number;
   joinPrompt: boolean;
   liveRevision?: string;

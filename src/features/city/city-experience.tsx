@@ -34,6 +34,7 @@ import {
   CloudRain,
   Grid2X2,
   Blocks,
+  ChevronDown,
 } from 'lucide-react';
 import { CityBrand } from './city-brand';
 import { PedestrianInspector } from './pedestrian-inspector';
@@ -58,6 +59,7 @@ export function CityExperience({ store }: { store: CityStore }) {
     mode = store((s) => s.mode),
     signedIn = store((s) => s.signedIn),
     nameOnly = store((s) => s.nameOnly),
+    returningName = store((s) => s.guestProfiles?.[0]?.name),
     activeSessions = store((s) => s.activeSessions),
     connectionStatus = store((s) => s.connectionStatus),
     pending = store((s) => s.pending),
@@ -89,6 +91,7 @@ export function CityExperience({ store }: { store: CityStore }) {
   const [rain, setRain] = useState(false);
   const joinOpen = joinOpenLocal || joinPrompt;
   const setJoinOpen = (open: boolean) => {
+    if (!open && store.getState().pending) return;
     setJoinOpenLocal(open);
     if (!open) store.setState({ joinPrompt: false });
   };
@@ -136,7 +139,7 @@ export function CityExperience({ store }: { store: CityStore }) {
               Docs
             </a>
           </div>
-          <div className="city-actions flex items-center gap-3">
+          <div className="city-actions flex max-w-full items-center gap-3">
             <Button
               variant="outline"
               className="projects-action"
@@ -158,7 +161,13 @@ export function CityExperience({ store }: { store: CityStore }) {
               <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
                 <DialogTrigger asChild>
                   <Button
-                    className="join-action"
+                    className="join-action min-w-0"
+                    data-returning={returningName ? true : undefined}
+                    title={
+                      returningName
+                        ? `Continue as ${returningName} or choose another citizen`
+                        : undefined
+                    }
                     disabled={
                       pending ||
                       (mode === 'live' &&
@@ -179,8 +188,25 @@ export function CityExperience({ store }: { store: CityStore }) {
                       }
                     }}
                   >
-                    <span aria-hidden="true" className="worker-portrait" />
-                    Join city
+                    <span
+                      aria-hidden="true"
+                      className="worker-portrait shrink-0"
+                    />
+                    {returningName ? (
+                      <>
+                        <span className="max-w-80 truncate max-sm:leading-tight">
+                          <span className="max-sm:block max-sm:text-xs">
+                            Continue as{' '}
+                          </span>
+                          <span className="max-sm:block max-sm:truncate">
+                            {returningName}
+                          </span>
+                        </span>
+                        <ChevronDown aria-hidden="true" />
+                      </>
+                    ) : (
+                      'Join city'
+                    )}
                   </Button>
                 </DialogTrigger>
                 {joinOpen && (

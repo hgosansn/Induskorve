@@ -38,7 +38,7 @@ Start as a spectator. Open **City projects** to explore the district's needs, pr
 
 ## Prototype status
 
-The [Pages build](https://hgosansn.github.io/Induskorve/) targets one shared SpacetimeDB city. Every connected game tab counts as a session, including spectators. **Join city** takes a display name. The browser remembers its server-issued identity. Clearing site data loses access to that citizen. See [live setup and deployment](docs/spacetimedb.md).
+The [Pages build](https://hgosansn.github.io/Induskorve/) targets one shared SpacetimeDB city. Every connected game tab counts as a session, including spectators. Choose **Join city** to create your first citizen. In another tab, open **Continue as …** to use a saved citizen or **Create a new citizen** to play independently. Each tab remembers its choice on refresh. Clearing site data loses access to those citizens. See [live setup and deployment](docs/spacetimedb.md).
 
 Use `npm run build:live` for the shared client. The ordinary `npm run dev` and `npm run build` use the local prototype by default. Local saves stay in this browser. Live production runs on the server even when everyone leaves. Ambient walkers do not count as sessions.
 

@@ -6,7 +6,9 @@ The GitHub Pages build uses the public settings in [`.env.live`](../.env.live) f
 
 Every open game connection contributes one active session, including spectators. Two tabs with one citizen count twice. The server updates a single public total from the private session table on connect and disconnect. The client subscribes to this row separately from world changes and hides the count during disconnection. After an abrupt network loss, the count can lag until the server detects the disconnect.
 
-Choose **Join city** and enter a public name. The browser keeps the anonymous SpacetimeDB credential in local storage scoped to the endpoint and database. A returning visitor can change their name. Only the server-issued identity grants access to the citizen and creator controls. Names can coincide. Clearing site data or changing browsers loses access. There is no guest account recovery. Treat the browser profile as shared access on a shared device.
+Choose **Join city** and enter a public name. Returning visitors can open **Continue as …** and pick a saved citizen, **Create a new citizen**, or **Keep watching**. Each tab starts in spectator mode and remembers its own selection on refresh. To switch, open **City**, choose **Leave edit mode** and open the citizen picker again. The pencil next to a citizen explicitly renames that citizen in every tab.
+
+Each saved guest has a separate server-issued SpacetimeDB credential in local storage scoped to the endpoint, database and identity. The active credential also lives in the tab's session storage. The first visit after upgrading moves the previous shared credential to its owner's entry once the server confirms the profile. Names can coincide. Only the server-issued identity grants creator controls. Anyone using the same browser profile can choose its saved citizens. Clearing site data loses access and there is no guest account recovery.
 
 ## Deploy the shared city
 
@@ -16,7 +18,7 @@ In Codex Cloud, bind the publisher token as an HTTP secret named `SPACETIMETOKEN
 
 1. Run `npm run test:live` to test an isolated starter-module upgrade, the SDK and two real browser contexts.
 2. Run `npm run db:publish:live` from the repository root. This selects the database and name mode from `.env.live`, passes `INDUSKORVE_AUTH_MODE=name` to the server and forbids data deletion. Check the target when the CLI prompts. The first connection initializes an empty upgraded starter database. Existing worlds are preserved.
-3. Run `npm run build:live` and `npm run preview` to check the shared client. This connects to the real database. Open two browser profiles and check that both counts update when one closes.
+3. Run `npm run build:live` and `npm run preview` to check the shared client. This connects to the real database. Open two tabs and check that the count updates when one closes. Use the isolated tests for creating test citizens.
 4. The Pages workflow builds with the repository docs path and verifies the hosted schema before uploading. If the check reports a missing city module, publish the module before retrying Pages.
 
 ## Optional account sign-in
@@ -35,7 +37,7 @@ npm run test:live
 
 Generated TypeScript bindings under `src/infrastructure/spacetimedb/module-bindings/` are actual CLI output and ship with the client. Regenerate after changing exported module schema/reducers. They are excluded from authored formatting/linting, but frontend typechecking checks their use.
 
-`test:live` creates fresh loopback-only, in-memory databases and temporary signing keys under ignored `.local-tools/live-tests/`. It checks two-client conflicts, receipt replay/privacy, foreign permissions, exact funding, technology grants, conservation, reconnect/multi-tab presence, production-auth rejection and the real live store. It then opens two browser sessions against the actual SDK-backed UI, checks shared citizens and preserved local saves, and captures a screenshot in that run directory. The guest test uses the same name mode as Pages. Only isolated tests enable accelerated ticks. Test artifacts are not deployment credentials.
+`test:live` creates fresh loopback-only, in-memory databases and temporary signing keys under ignored `.local-tools/live-tests/`. It checks two-client conflicts, receipt replay/privacy, foreign permissions, exact funding, technology grants, conservation, reconnect/multi-tab presence, production-auth rejection and the real live store. It then checks separate browser profiles and two tabs in the same profile against the SDK-backed UI, including guest creation, selection, refresh, explicit renaming and preserved local saves. Screenshots are saved in that run directory. The guest test uses the same name mode as Pages. Only isolated tests enable accelerated ticks. Test artifacts are not deployment credentials.
 
 ## Shared source and persistence
 

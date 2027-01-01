@@ -525,6 +525,12 @@ label.border:has(:checked) {
   .city-actions > button {
     flex: auto;
   }
+  .city-actions .join-action[data-returning] .worker-portrait {
+    display: none;
+  }
+  .city-actions .join-action[data-returning] {
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 370px) {
   .city-actions > button {

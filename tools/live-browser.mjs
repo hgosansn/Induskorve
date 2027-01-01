@@ -53,12 +53,14 @@ export async function verifyLiveBrowser(uri, database, directory) {
       pages[1].getByText('Shared city · 2 active sessions'),
     ).toBeVisible();
     await pages[1].screenshot({ path: resolve(directory, 'live-mobile.png') });
+    const original = 'Mira',
+      other = 'Leo';
     for (const [i, page] of pages.entries()) {
       await expect(
         page.getByText('Shared city · 2 active sessions'),
       ).toBeVisible();
       await page.getByRole('button', { name: 'Join city' }).click();
-      await page.getByLabel('Citizen name').fill(`Browser citizen ${i + 1}`);
+      await page.getByLabel('Citizen name').fill(i === 0 ? original : 'Sam');
       await page.getByRole('button', { name: /Enter the city/ }).click();
       await expect(
         page.getByRole('button', { name: 'Contribute', exact: true }),
@@ -70,13 +72,37 @@ export async function verifyLiveBrowser(uri, database, directory) {
     await expect(pages[1].getByText(/5 structures · 5 citizens/)).toBeVisible();
     await pages[0].getByRole('button', { name: 'Add building' }).click();
     await pages[0].getByRole('button', { name: 'Choose location' }).click();
-    const canvas = pages[0].locator('main > canvas');
-    const { width, height } = await canvas.boundingBox();
-    const [x, y] = iso(3.5, 2.5);
-    const zoom = homeZoom(width, height);
-    await canvas.click({
-      position: { x: width * 0.53 + x * zoom, y: height * 0.53 + y * zoom },
-    });
+    const clickPlot = async (page, inspect = false) => {
+      const canvas = page.locator('main > canvas');
+      const { width, height } = await canvas.boundingBox();
+      const [x, y] = iso(3.5, 2.5);
+      if (inspect) {
+        await canvas.hover();
+        await page.mouse.wheel(0, -1800);
+      }
+      const zoom = inspect ? 3.5 : homeZoom(width, height);
+      // The inspector gives pedestrians priority. Aim at an uncovered part of the plot.
+      for (const [dx, dy] of [
+        [0, 0],
+        [0, -9],
+        [-18, 0],
+        [18, 0],
+        [0, 9],
+      ]) {
+        const position = {
+          x: width * 0.53 + (x + dx) * zoom,
+          y: height * 0.53 + (y + dy) * zoom,
+        };
+        if (inspect) {
+          await canvas.hover({ position });
+          if ((await canvas.getAttribute('data-hover-kind')) !== 'building')
+            continue;
+        }
+        return canvas.click({ position });
+      }
+      throw Error('Could not point at the placed building.');
+    };
+    await clickPlot(pages[0]);
     await expect(pages[1].getByText(/6 structures · 5 citizens/)).toBeVisible();
     await pages[1].keyboard.press('Escape');
     for (const page of pages) {
@@ -92,26 +118,108 @@ export async function verifyLiveBrowser(uri, database, directory) {
     await expect(
       pages[0].getByText(/Shared city · 1 active session$/),
     ).toBeVisible();
-    await pages[0].reload();
+    // Two tabs share local storage, while their chosen credentials stay separate.
+    const first = pages[0],
+      second = await a.newPage();
+    second.on('pageerror', (error) => errors.push(error.message));
+    const button = (parent, name) =>
+      parent.getByRole('button', { name, exact: true });
+    const choose = async (page, name) => {
+      await button(page, `Continue as ${name}`).click();
+      const dialog = page.getByRole('dialog');
+      await expect(button(dialog, `Continue as ${name}`)).toBeVisible();
+      return dialog;
+    };
+    const inspect = async (page, name, count) => {
+      await button(page, 'City').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+      await expect(
+        dialog.getByText(new RegExp(`${count} citizens · 24`)),
+      ).toBeVisible();
+    };
+    await second.goto(url);
     await expect(
-      pages[0].getByText(/Shared city · 1 active session$/),
+      first.getByText('Shared city · 2 active sessions'),
     ).toBeVisible();
-    await pages[0].getByRole('button', { name: 'Join city' }).click();
-    await expect(pages[0].getByLabel('Citizen name')).toHaveValue(
-      'Browser citizen 1',
-    );
-    await pages[0].getByLabel('Citizen name').fill('New name');
-    await pages[0].getByRole('button', { name: /Enter the city/ }).click();
-    await pages[0].getByRole('button', { name: 'Close city guide' }).click();
-    await pages[0].getByRole('button', { name: 'City', exact: true }).click();
-    await expect(pages[0].getByText('New name', { exact: true })).toBeVisible();
-    await expect(pages[0].getByText(/5 citizens · 24/)).toBeVisible();
-    await pages[0].keyboard.press('Escape');
+    const choices = await choose(second, original);
+    await expect(second.getByLabel('Citizen name')).toHaveCount(0);
+    await second.screenshot({ path: resolve(directory, 'guest-choices.png') });
+    await button(choices, 'Keep watching').click();
+    await expect(button(second, 'Contribute')).toHaveCount(0);
+    await choose(second, original);
+    await button(choices, `Continue as ${original}`).click();
+    await button(second, 'Close city guide').click();
+    await inspect(second, original, 5);
+    await button(second, 'Leave edit mode').click();
+    await second.keyboard.press('Escape');
+    await second.setViewportSize({ width: 390, height: 844 });
+    await choose(second, original);
+    await second.screenshot({
+      path: resolve(directory, 'guest-choices-mobile.png'),
+    });
+    await button(choices, 'Create a new citizen').click();
+    await expect(second.getByLabel('Citizen name')).toHaveValue('');
+    await second.getByLabel('Citizen name').fill(other);
+    await second.getByRole('button', { name: /Enter the city/ }).click();
+    await button(second, 'Close city guide').click();
+    await inspect(second, other, 6);
+    await inspect(first, original, 6);
+    for (const [page, name] of [
+      [first, original],
+      [second, other],
+    ]) {
+      await page.reload();
+      const dialog = await choose(page, name);
+      await expect(button(dialog, `Continue as ${original}`)).toBeVisible();
+      await expect(button(dialog, `Continue as ${other}`)).toBeVisible();
+      await button(dialog, `Continue as ${name}`).click();
+      await button(page, 'Close city guide').click();
+      await inspect(page, name, 6);
+      await page.keyboard.press('Escape');
+      // Only the original citizen can stop the factory placed at (3, 2).
+      await clickPlot(page, true);
+      await expect(
+        page.getByText(`Built by ${original}`, { exact: false }),
+      ).toBeVisible();
+      await expect(button(page, 'Pause machinery')).toBeEnabled({
+        enabled: page === first,
+      });
+      await button(page, 'Close inspector').click();
+    }
+    // Renaming stays possible, but requires an explicit action.
+    await second.reload();
+    await choose(second, other);
+    await button(choices, `Rename ${other}`).click();
+    await expect(second.getByLabel('Citizen name')).toHaveValue(other);
+    await second.getByLabel('Citizen name').fill('Nora');
+    await button(choices, 'Rename and join').click();
+    await button(second, 'Close city guide').click();
+    await inspect(second, 'Nora', 6);
+    await second.close();
+    await expect(
+      first.getByText(/Shared city · 1 active session$/),
+    ).toBeVisible();
+    const reopened = await a.newPage();
+    reopened.on('pageerror', (error) => errors.push(error.message));
+    await reopened.setViewportSize({ width: 390, height: 844 });
+    await reopened.goto(url);
+    const saved = await choose(reopened, original);
+    await expect(button(saved, 'Continue as Nora')).toBeVisible();
+    await reopened.screenshot({
+      path: resolve(directory, 'saved-citizens.png'),
+    });
+    await button(saved, 'Continue as Nora').click();
+    await button(reopened, 'Close city guide').click();
+    await inspect(reopened, 'Nora', 6);
+    await reopened.close();
+    await inspect(first, original, 6);
+    await first.keyboard.press('Escape');
     await pages[0].setViewportSize({ width: 390, height: 844 });
     await pages[0].screenshot({ path: resolve(directory, 'live-city.png') });
     expect(errors).toEqual([]);
     console.log(
-      'Live browser verification passed: two joined sessions, shared citizens, preserved local saves, no browser errors.',
+      'Live browser verification passed for separate browsers and same-browser tabs, profile selection, creation, refresh and explicit rename.',
     );
   } finally {
     await browser?.close();

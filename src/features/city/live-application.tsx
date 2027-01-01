@@ -105,8 +105,14 @@ function GuestCity({ uri, database }: { uri: string; database: string }) {
     [uri, database],
   );
   useEffect(() => {
+    const refresh = (event: StorageEvent) =>
+      controller.refreshGuests(event.key);
+    window.addEventListener('storage', refresh);
     void controller.start();
-    return () => controller.dispose();
+    return () => {
+      window.removeEventListener('storage', refresh);
+      controller.dispose();
+    };
   }, [controller]);
   return <CityExperience store={controller.store} />;
 }
